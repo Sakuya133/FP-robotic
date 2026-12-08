@@ -26,6 +26,8 @@ setup(
         'console_scripts': [
             # Entry point untuk ticket #3
             'order_manager = resto_bot.order_manager:main',
+            # Helper ambil koordinat meja dari RViz (ticket #8)
+            'pick_points = resto_bot.pick_points:main',
         ],
     },
 )

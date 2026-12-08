@@ -60,7 +60,21 @@ class DummyNavigator:
 
 
 class Nav2Navigator:
-    """Navigasi sungguhan memakai nav2_simple_commander BasicNavigator."""
+    """Navigasi sungguhan memakai nav2_simple_commander BasicNavigator.
+
+    CATATAN POLA EXECUTOR (penting, sering ditanya saat demo):
+    BasicNavigator itu sendiri sebuah rclpy.Node yang terpisah dari
+    order_manager. Supaya tidak ada "spin dua node yang bentrok":
+      - order_manager di-spin oleh rclpy.spin(node) di main() (satu-satunya
+        node di executor utama).
+      - BasicNavigator TIDAK PERNAH ditambahkan ke executor itu. Ia men-spin
+        node-nya SENDIRI di dalam method-nya (goToPose/isTaskComplete pakai
+        spin_until_future_complete dengan timeout pendek pada node-nya sendiri).
+    Jadi saat tick() memanggil is_done(), yang di-spin sebentar adalah node
+    BasicNavigator, bukan order_manager. Begitu is_done() balik, executor
+    utama lanjut lagi -> subscription /order & timer tetap jalan. Aman, tanpa
+    thread tambahan, dan tidak ada error "node sudah ada di executor lain".
+    """
 
     def __init__(self, node, kitchen):
         # Import di dalam __init__ supaya node tetap jalan saat use_nav2=false
@@ -68,32 +82,47 @@ class Nav2Navigator:
         from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
         self._node = node
         self._TaskResult = TaskResult
-        self._nav = BasicNavigator()
+        self._nav = BasicNavigator()       # Node terpisah; spin-nya diurus sendiri
+        self._goal_accepted = True         # status penerimaan goal terakhir
 
-        # Set posisi awal robot di dapur, lalu tunggu Nav2 aktif.
+        # setInitialPose: beri tahu AMCL "robot mulai di dapur (0,0 di frame map)".
+        # Tanpa ini AMCL belum tahu posisi robot -> Nav2 tidak akan aktif/akurat.
+        node.get_logger().info('[NAV2] setInitialPose di kitchen, menunggu Nav2 aktif...')
         self._nav.setInitialPose(self._make_pose(kitchen['x'], kitchen['y'], kitchen['yaw']))
-        self._nav.waitUntilNav2Active()
+        self._nav.waitUntilNav2Active()    # blok sampai lifecycle Nav2 siap
+        node.get_logger().info('[NAV2] Nav2 aktif, siap menerima goal')
 
     def _make_pose(self, x, y, yaw):
-        # Bangun PoseStamped dari x, y, yaw (yaw -> quaternion z,w).
+        # Bangun PoseStamped di frame "map". yaw -> quaternion (z,w).
         from geometry_msgs.msg import PoseStamped
         pose = PoseStamped()
         pose.header.frame_id = 'map'
         pose.header.stamp = self._node.get_clock().now().to_msg()
         pose.pose.position.x = float(x)
         pose.pose.position.y = float(y)
-        pose.pose.orientation.z = math.sin(yaw / 2.0)
-        pose.pose.orientation.w = math.cos(yaw / 2.0)
+        pose.pose.orientation.z = math.sin(float(yaw) / 2.0)
+        pose.pose.orientation.w = math.cos(float(yaw) / 2.0)
         return pose
 
     def go_to(self, x, y, yaw):
-        self._node.get_logger().info(f'[NAV2] goToPose ({x:.2f}, {y:.2f})')
-        self._nav.goToPose(self._make_pose(x, y, yaw))
+        self._node.get_logger().info(f'[NAV2] goToPose -> ({x:.2f}, {y:.2f}, yaw={yaw:.2f})')
+        # goToPose() balik True kalau goal diterima server. Kalau ditolak,
+        # tandai supaya state machine langsung menganggapnya gagal & skip.
+        self._goal_accepted = self._nav.goToPose(self._make_pose(x, y, yaw))
+        if not self._goal_accepted:
+            self._node.get_logger().warn('[NAV2] goal ditolak oleh server')
 
     def is_done(self):
+        # Goal ditolak -> langsung dianggap selesai (nanti succeeded()=False).
+        if not self._goal_accepted:
+            return True
+        # isTaskComplete() men-spin node BasicNavigator sebentar (lihat catatan
+        # pola executor di docstring), jadi tidak bentrok dengan executor utama.
         return self._nav.isTaskComplete()
 
     def succeeded(self):
+        if not self._goal_accepted:
+            return False
         return self._nav.getResult() == self._TaskResult.SUCCEEDED
 
 
