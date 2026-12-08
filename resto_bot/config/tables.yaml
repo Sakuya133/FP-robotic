@@ -1,0 +1,25 @@
+# Koordinat dapur + 8 meja restaurant.sdf, di frame "map" (maps/restaurant.yaml).
+# Dipakai oleh order_manager.py lewat parameter 'tables_file'.
+# Satuan: meter (x, y) dan radian (yaw).
+#
+# PENTING: titik (0,0) peta = posisi spawn robot (world x=1.80, y=-2.40, yaw=pi),
+# jadi sumbunya terbalik terhadap world Gazebo:
+#   x_map ~ 1.80 - x_world   |   y_map ~ -2.40 - y_world   |   yaw_map = yaw_world - pi
+# Kalau peta dibuat ulang atau spawn diubah, koordinat ini harus dicek lagi.
+#
+# Tiap titik adalah tempat robot BERHENTI di samping meja (bukan pusat meja),
+# sekitar 0,4 m dari tepi meja, dengan yaw menghadap meja. Meja 1-4 dikelilingi
+# 4 kursi, jadi robot berhenti serong di sudut meja, di sela dua kursi.
+
+# Depan pintu dapur bawah (titik spawn, di luar dapur).
+kitchen: {x: 0.0, y: 0.0, yaw: 0.0}
+
+tables:
+  1: {x: 6.92, y: -4.12, yaw: -0.785}  # baris 1 kiri
+  2: {x: 4.44, y: -4.12, yaw: -0.785}  # baris 1 kanan
+  3: {x: 6.89, y: -1.67, yaw: -0.785}  # baris 2 kiri
+  4: {x: 4.44, y: -1.67, yaw: -0.785}  # baris 2 kanan
+  5: {x: 7.60, y: -1.18, yaw: 1.57}    # baris 3 kiri
+  6: {x: 5.15, y: -1.18, yaw: 1.57}    # baris 3 kanan
+  7: {x: 7.62, y: -7.10, yaw: -1.57}   # area atas kiri
+  8: {x: 5.18, y: -7.10, yaw: -1.57}   # area atas kanan
