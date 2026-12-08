@@ -24,6 +24,8 @@ setup(
     license='Apache-2.0',
     entry_points={
         'console_scripts': [
+            # Entry point untuk ticket #3
+            'order_manager = resto_bot.order_manager:main',
         ],
     },
 )
