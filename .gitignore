@@ -1,8 +1,6 @@
-# Artefak colcon build (jangan di-commit)
+__pycache__/
+*.py[cod]
 build/
 install/
 log/
-
-# Python
-__pycache__/
-*.pyc
+.DS_Store
