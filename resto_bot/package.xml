@@ -19,6 +19,11 @@
   <exec_depend>turtlebot3_gazebo</exec_depend>
   <exec_depend>turtlebot3_teleop</exec_depend>
 
+  <!-- Dependency mapping -->
+  <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>nav2_map_server</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+
   <!-- Dependency order_manager (ticket #3) -->
   <exec_depend>rclpy</exec_depend>
   <exec_depend>std_msgs</exec_depend>
