@@ -1,0 +1,13 @@
+# Koordinat dapur + meja untuk robot pelayan restoran.
+# Dipakai oleh order_manager.py lewat parameter 'tables_file'.
+# Semua nilai dalam meter (x, y) dan radian (yaw).
+
+# Dapur = tempat ambil makanan sekaligus titik pulang (RETURNING -> IDLE).
+kitchen: {x: 0.0, y: 0.0, yaw: 0.0}
+
+# Nomor meja -> posisi. Kunci berupa integer (1, 2, 3, ...).
+tables:
+  1: {x: 1.0, y: 1.0, yaw: 0.0}
+  2: {x: 2.0, y: -1.0, yaw: 1.57}
+  3: {x: -1.5, y: 2.0, yaw: 3.14}
+  4: {x: -2.0, y: -2.0, yaw: -1.57}

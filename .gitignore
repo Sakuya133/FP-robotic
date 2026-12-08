@@ -1,0 +1,8 @@
+# Artefak colcon build (jangan di-commit)
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.pyc
