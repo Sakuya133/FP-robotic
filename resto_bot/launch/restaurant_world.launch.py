@@ -32,10 +32,15 @@ def generate_launch_description():
     yaw_pose = LaunchConfiguration('yaw_pose')
     headless = LaunchConfiguration('headless')
 
-    world = os.path.join(resto_bot_dir, 'worlds', 'restaurant.sdf')
+    world = LaunchConfiguration('world')
     robot_sdf = os.path.join(resto_bot_dir, 'models', 'resto_waffle', 'model.sdf')
     bridge_params = os.path.join(resto_bot_dir, 'config', 'resto_waffle_bridge.yaml')
 
+    declare_world = DeclareLaunchArgument(
+        'world',
+        default_value=os.path.join(resto_bot_dir, 'worlds', 'restaurant.sdf'),
+        description='Path file world .sdf yang dimuat Gazebo',
+    )
     declare_use_sim_time = DeclareLaunchArgument(
         'use_sim_time',
         default_value='true',
@@ -125,6 +130,7 @@ def generate_launch_description():
     )
 
     ld = LaunchDescription()
+    ld.add_action(declare_world)
     ld.add_action(declare_use_sim_time)
     ld.add_action(declare_x_pose)
     ld.add_action(declare_y_pose)
