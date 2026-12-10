@@ -20,6 +20,8 @@ import yaml
 from rclpy.node import Node
 from std_msgs.msg import String
 
+from rclpy.executors import SingleThreadedExecutor
+
 
 # =====================================================================
 # BAGIAN 1: Abstraksi navigasi
@@ -341,11 +343,15 @@ class OrderManager(Node):
 def main(args=None):
     rclpy.init(args=args)
     node = OrderManager()
+    # Executor sendiri, supaya executor global bebas dipakai BasicNavigator
+    executor = SingleThreadedExecutor()
+    executor.add_node(node)
     try:
-        rclpy.spin(node)
+        executor.spin()
     except KeyboardInterrupt:
         pass
     finally:
+        executor.shutdown()
         node.destroy_node()
         rclpy.shutdown()
 
