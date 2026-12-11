@@ -30,8 +30,10 @@
   <exec_depend>nav2_simple_commander</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
 
+  <!-- Kerjaan Jow -->
   <exec_depend>nav2_bringup</exec_depend>
   <exec_depend>navigation2</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>

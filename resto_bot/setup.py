@@ -30,6 +30,8 @@ setup(
             'order_manager = resto_bot.order_manager:main',
             # Helper ambil koordinat meja dari RViz (ticket #8)
             'pick_points = resto_bot.pick_points:main',
+            'send_batches = resto_bot.send_batches:main',
+            'metrics_logger = resto_bot.metrics_logger:main',
         ],
     },
 )
