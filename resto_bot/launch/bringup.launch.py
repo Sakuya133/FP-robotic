@@ -125,6 +125,52 @@ def generate_launch_description():
         condition=IfCondition(rviz),
         output='screen')
 
+    # KEEPOUT FILTER: Kitchen and counter
+
+    keepout_mask_server = Node(
+        package='nav2_map_server',
+        executable='map_server',
+        name='keepout_mask_server',
+        output='screen',
+        parameters=[{
+            'use_sim_time': use_sim_time,
+            'yaml_filename': os.path.join(
+                resto_bot_dir, 'maps', 'keepout_mask.yaml'),
+            'topic_name': 'keepout_filter_mask',
+            'frame_id': 'map',
+        }]
+    )
+
+    keepout_filter_info_server = Node(
+        package='nav2_map_server',
+        executable='costmap_filter_info_server',
+        name='keepout_costmap_filter_info_server',
+        output='screen',
+        parameters=[{
+            'use_sim_time': use_sim_time,
+            'type': 0,
+            'filter_info_topic': '/keepout_costmap_filter_info',
+            'mask_topic': '/keepout_filter_mask',
+            'base': 0.0,
+            'multiplier': 1.0,
+        }]
+    )
+
+    keepout_lifecycle_manager = Node(
+        package='nav2_lifecycle_manager',
+        executable='lifecycle_manager',
+        name='lifecycle_manager_keepout',
+        output='screen',
+        parameters=[{
+            'use_sim_time': use_sim_time,
+            'autostart': True,
+            'node_names': [
+                'keepout_mask_server',
+                'keepout_costmap_filter_info_server',
+            ],
+        }]
+    )    
+
     # =================================================================
     # 4. ORDER_MANAGER (mode Nav2 nyata).
     #    use_nav2:=true -> node ini sendiri memanggil setInitialPose(dapur) +
@@ -148,6 +194,9 @@ def generate_launch_description():
         ld.add_action(a)
     ld.add_action(world)
     ld.add_action(nav2)
+    ld.add_action(keepout_mask_server)
+    ld.add_action(keepout_filter_info_server)
+    ld.add_action(keepout_lifecycle_manager)
     ld.add_action(rviz_node)
     ld.add_action(order_manager)
     return ld
