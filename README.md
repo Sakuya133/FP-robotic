@@ -74,3 +74,40 @@ colcon build --symlink-install
 ```
 source ~/ros2_ws/install/setup.bash
 ```
+
+---
+
+## Demo Halangan di Lorong (Spawn Kotak Rintangan)
+
+Untuk mengetes kemampuan robot (Nav2) menghindari rintangan baru dan mencari jalan alternatif saat simulasi sedang berjalan (`bringup.launch.py` atau `restaurant_world.launch.py`), jalankan **satu perintah** berikut di terminal baru (pastikan sudah `source ~/ros2_ws/install/setup.bash`):
+
+### 1. Mode Zigzag — 7 Kotak Formasi Slalom di Lorong Utama (Rekomendasi Demo)
+
+Memunculkan 7 kotak sekaligus (3 kotak selang-seling menempel ke meja bar + 4 kotak pembatas atas/bawah) membentuk jalur **zigzag** di lorong utama dining dengan semua celah tetap `≥ 0.88 m` (aman dilewati TurtleBot3 + Nav2):
+
+```bash
+ros2 run ros_gz_sim create -name obstacle_zigzag -file "$(ros2 pkg prefix resto_bot)/share/resto_bot/models/obstacle_zigzag/model.sdf" -x -1.12 -y 0.70 -z 0.0
+```
+
+Hapus seluruh kotak zigzag sekaligus:
+```bash
+gz service -s /world/default/remove --reqtype gz.msgs.Entity --reptype gz.msgs.Boolean --timeout 3000 --req 'name: "obstacle_zigzag" type: MODEL'
+```
+
+### 2. Mode 1 Kotak — Blokir Satu Lorong (Cari Jalan Memutar)
+
+```bash
+ros2 run ros_gz_sim create -name obstacle_1 -file "$(ros2 pkg prefix resto_bot)/share/resto_bot/models/obstacle_box/model.sdf" -x -1.10 -y -0.80 -z 0.0
+```
+
+| Lokasi Lorong | `-x` | `-y` | Efek saat Demo |
+| :--- | :---: | :---: | :--- |
+| Lorong utama dining (default, antara meja & bar) | `-1.10` | `-0.80` | Robot menghindari kotak di koridor utama |
+| Lorong antar baris meja (antara Meja 4 & Meja 6) | `-3.35` | `-1.22` | Menutup lorong 90 cm antar baris meja (robot memutar lewat lorong lain) |
+| Lorong antar kolom meja (antara Meja 3 & Meja 4) | `-4.58` | `0.00` | Menutup lorong 90 cm antar kolom meja (robot memutar lewat lorong lain) |
+
+Hapus kotak tunggal:
+```bash
+gz service -s /world/default/remove --reqtype gz.msgs.Entity --reptype gz.msgs.Boolean --timeout 3000 --req 'name: "obstacle_1" type: MODEL'
+```
+

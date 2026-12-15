@@ -17,6 +17,8 @@ setup(
         (os.path.join('share', package_name, 'maps'), glob('maps/*')),
         (os.path.join('share', package_name, 'rviz'), glob('rviz/*.rviz')),
         (os.path.join('share', package_name, 'models', 'resto_waffle'), glob('models/resto_waffle/*')),
+        (os.path.join('share', package_name, 'models', 'obstacle_box'), glob('models/obstacle_box/*')),
+        (os.path.join('share', package_name, 'models', 'obstacle_zigzag'), glob('models/obstacle_zigzag/*')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,

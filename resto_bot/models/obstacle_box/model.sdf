@@ -1,0 +1,50 @@
+<?xml version="1.0" ?>
+<!--
+  Model kotak halangan untuk demo obstacle avoidance & replanning Nav2.
+  Ukuran: 0.80 m x 0.80 m x 0.90 m (alas tepat di z = 0.0, collision penuh
+  sehingga langsung terdeteksi oleh Lidar 2D TurtleBot3 di ketinggian ~0.12 m).
+-->
+<sdf version="1.9">
+  <model name="obstacle_box">
+    <static>true</static>
+    <link name="link">
+      <collision name="collision">
+        <pose>0 0 0.45 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.80 0.80 0.90</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <!-- Badan kotak warna oranye mencolok agar mudah dilihat saat demo -->
+      <visual name="body_visual">
+        <pose>0 0 0.45 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.80 0.80 0.90</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.95 0.42 0.08 1.0</ambient>
+          <diffuse>0.95 0.42 0.08 1.0</diffuse>
+          <specular>0.15 0.15 0.15 1.0</specular>
+        </material>
+      </visual>
+
+      <!-- Garis peringatan hitam di sekeliling kotak -->
+      <visual name="stripe_visual">
+        <pose>0 0 0.45 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.804 0.804 0.14</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.12 0.12 0.12 1.0</ambient>
+          <diffuse>0.12 0.12 0.12 1.0</diffuse>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>
