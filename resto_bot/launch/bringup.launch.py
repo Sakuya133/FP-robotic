@@ -14,6 +14,8 @@ Urutan yang dinyalakan:
 Contoh argumen:
   ros2 launch resto_bot bringup.launch.py mode:=optimal
   ros2 launch resto_bot bringup.launch.py headless:=true rviz:=false
+  # matikan fitur baru kalau bermasalah saat demo:
+  ros2 launch resto_bot bringup.launch.py dynamic_insert:=false jarak_nav2:=false
 
 Semua path default memakai get_package_share_directory('resto_bot'), BUKAN path
 absolut, supaya jalan di laptop siapa pun setelah `colcon build`.
@@ -28,6 +30,7 @@ from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
@@ -48,6 +51,10 @@ def generate_launch_description():
     rviz = LaunchConfiguration('rviz')
     headless = LaunchConfiguration('headless')
     order_delay = LaunchConfiguration('order_delay')
+    dynamic_insert = LaunchConfiguration('dynamic_insert')
+    jarak_nav2 = LaunchConfiguration('jarak_nav2')
+    lambda_umur = LaunchConfiguration('lambda_umur')
+    set_initial_pose = LaunchConfiguration('set_initial_pose')
 
     # =================================================================
     # ARGUMEN (semua punya default; bisa di-override dari CLI)
@@ -84,6 +91,18 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'order_delay', default_value='10.0',
             description='Jeda (detik) sebelum order_manager dinyalakan.'),
+        DeclareLaunchArgument(
+            'dynamic_insert', default_value='true',
+            description='Sisipkan pesanan baru ke rute yang sedang berjalan (true/false).'),
+        DeclareLaunchArgument(
+            'jarak_nav2', default_value='true',
+            description='Mode optimal pakai panjang jalur Nav2 (false = jarak BFS dari peta).'),
+        DeclareLaunchArgument(
+            'lambda_umur', default_value='0.5',
+            description='Bobot umur pesanan saat sisip (0 = hanya jarak).'),
+        DeclareLaunchArgument(
+            'set_initial_pose', default_value='true',
+            description='false kalau order_manager di-restart saat robot tidak di dapur.'),
     ]
 
     # =================================================================
@@ -169,7 +188,7 @@ def generate_launch_description():
                 'keepout_costmap_filter_info_server',
             ],
         }]
-    )    
+    )
 
     # =================================================================
     # 4. ORDER_MANAGER (mode Nav2 nyata).
@@ -186,6 +205,12 @@ def generate_launch_description():
                 'tables_file': tables_file,
                 'mode': mode,
                 'use_sim_time': use_sim_time,
+                'map_file': map_yaml,
+                'keepout_file': os.path.join(resto_bot_dir, 'maps', 'keepout_mask.yaml'),
+                'dynamic_insert': ParameterValue(dynamic_insert, value_type=bool),
+                'jarak_nav2': ParameterValue(jarak_nav2, value_type=bool),
+                'lambda_umur': ParameterValue(lambda_umur, value_type=float),
+                'set_initial_pose': ParameterValue(set_initial_pose, value_type=bool),
             }],
             output='screen')])
 

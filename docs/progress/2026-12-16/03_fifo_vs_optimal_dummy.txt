@@ -1,0 +1,32 @@
+# Tes mode optimal (dummy) dengan send_batches seed 42, 4 batch (2026-12-16 20:41:52)
+# Jarak dihitung BFS di peta restoran (use_nav2=false).
+[INFO] [1797428516.142412218] [batch_sender]: seed=42 | 4 batch | wait_idle=True
+[INFO] [1797428516.142764348] [batch_sender]:   batch  1/4: 2,1,6,3,8
+[INFO] [1797428516.143034455] [batch_sender]:   batch  2/4: 3,6,1
+[INFO] [1797428516.143271350] [batch_sender]:   batch  3/4: 2,5,4,1,7
+[INFO] [1797428516.143545434] [batch_sender]:   batch  4/4: 4,2,5
+[INFO] [1797428517.268649709] [batch_sender]: [1/4] terkirim: "2,1,6,3,8"
+[INFO] [1797428521.968883953] [batch_sender]: [1/4] selesai (robot IDLE lagi)
+[INFO] [1797428522.569305139] [batch_sender]: [2/4] terkirim: "3,6,1"
+[INFO] [1797428525.868910049] [batch_sender]: [2/4] selesai (robot IDLE lagi)
+[INFO] [1797428526.469210310] [batch_sender]: [3/4] terkirim: "2,5,4,1,7"
+[INFO] [1797428531.268827407] [batch_sender]: [3/4] selesai (robot IDLE lagi)
+[INFO] [1797428531.770913705] [batch_sender]: [4/4] terkirim: "4,2,5"
+[INFO] [1797428535.068913519] [batch_sender]: [4/4] selesai (robot IDLE lagi)
+[INFO] [1797428535.069256833] [batch_sender]: semua 4 batch terkirim
+
+===== log order_manager (baris PLAN dan perpindahan state) =====
+[INFO] [1797428513.265517707] [order_manager]: peta untuk hitung jarak dimuat: ~/FP-robotic/resto_bot/maps/restaurant.yaml
+[INFO] [1797428513.267722004] [order_manager]: order_manager siap | mode=optimal use_nav2=False dynamic_insert=True | 8 meja termuat
+[INFO] [1797428517.580890948] [order_manager]: [PLAN] fifo [2, 1, 6, 3, 8] = 33.03 m | optimal [2, 8, 1, 3, 6] = 27.43 m | hemat 5.60 m
+[INFO] [1797428517.581193186] [order_manager]: IDLE -> LOADING
+[INFO] [1797428521.668261768] [order_manager]: SERVING -> RETURNING
+[INFO] [1797428522.668010266] [order_manager]: [PLAN] fifo [3, 6, 1] = 21.78 m | optimal [6, 3, 1] = 18.93 m | hemat 2.85 m
+[INFO] [1797428522.668391100] [order_manager]: IDLE -> LOADING
+[INFO] [1797428525.468326850] [order_manager]: SERVING -> RETURNING
+[INFO] [1797428526.673593458] [order_manager]: [PLAN] fifo [2, 5, 4, 1, 7] = 40.07 m | optimal [2, 7, 1, 5, 4] = 34.16 m | hemat 5.92 m
+[INFO] [1797428526.673873013] [order_manager]: IDLE -> LOADING
+[INFO] [1797428530.868299801] [order_manager]: SERVING -> RETURNING
+[INFO] [1797428531.868013989] [order_manager]: [PLAN] fifo [4, 2, 5] = 20.35 m | optimal [4, 5, 2] = 19.29 m | hemat 1.06 m
+[INFO] [1797428531.868382190] [order_manager]: IDLE -> LOADING
+[INFO] [1797428534.668233296] [order_manager]: SERVING -> RETURNING

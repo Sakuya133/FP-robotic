@@ -29,21 +29,23 @@ Pemakaian:
     ros2 run resto_bot metrics_logger --ros-args -p use_sim_time:=true -p run_name:=fifo_run1
 
 Parameter: out_dir (str, '~/resto_metrics'), run_name (str, 'run_<tanggal_jam>').
+Kalau <run_name>.csv sudah ada, nama baru diberi akhiran jam (file lama tidak ditimpa).
 """
 
 import csv
+import json
 import math
 import os
 import time
-from collections import deque
 
 import rclpy
 from nav_msgs.msg import Odometry
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from std_msgs.msg import String
 
-import json
+from resto_bot.rute import baca_pesanan
 
 VISIT_HEADER = ['batch', 'mode', 'table', 't_order', 't_arrive', 'distance']
 BATCH_HEADER = ['batch', 'mode', 'route', 'n_tables', 'n_served', 'n_skipped',
@@ -78,7 +80,8 @@ class MetricsCore:
 
     # ---- input ----------------------------------------------------------
     def on_order(self, raw, t):
-        tokens = [int(x) for x in (s.strip() for s in raw.split(',')) if x.lstrip('-').isdigit()]
+        # parsing sama dengan order_manager: token salah dilewati, tidak crash
+        tokens, _ = baca_pesanan(raw)
         if tokens:
             self.pending_orders.append((t, tokens))
 
@@ -107,7 +110,13 @@ class MetricsCore:
                     self.visit_open = True
                     self.seg_dist = 0.0
             elif state == 'SERVING' and self.visit_open:
-                self._write_visit(self.visit_table, t, self.seg_dist)
+                # waktu pesan meja ini = waktu tiba - umur pesanan dari order_manager
+                # (penting untuk meja yang disisipkan, karena pesanannya bukan pesanan batch)
+                t_order_meja = None
+                umur_meja = d.get('umur_meja') or {}
+                if str(self.visit_table) in umur_meja:
+                    t_order_meja = t - float(umur_meja[str(self.visit_table)])
+                self._write_visit(self.visit_table, t, self.seg_dist, t_order_meja)
                 self.visit_open = False
                 self.served += 1
             elif state == 'RETURNING':
@@ -154,10 +163,12 @@ class MetricsCore:
         self.skipped = 0
         self.log(f'batch {self.batch_id} mulai | mode={self.mode} | route={self.route}')
 
-    def _write_visit(self, table, t_arrive, dist):
+    def _write_visit(self, table, t_arrive, dist, t_order=None):
+        if t_order is None:
+            t_order = self.t_order
         self.visit_writer.writerow([
             self.batch_id, self.mode, table,
-            f'{self.t_order:.2f}',
+            f'{t_order:.2f}',
             '' if t_arrive is None else f'{t_arrive:.2f}',
             f'{dist:.3f}'])
 
@@ -188,6 +199,13 @@ class MetricsLogger(Node):
         out_dir = os.path.expanduser(self.get_parameter('out_dir').value)
         run_name = self.get_parameter('run_name').value
         os.makedirs(out_dir, exist_ok=True)
+
+        # run_name sudah dipakai -> tambahkan jam supaya CSV lama tidak tertimpa
+        if os.path.exists(os.path.join(out_dir, f'{run_name}.csv')):
+            run_name_baru = run_name + time.strftime('_%Y%m%d_%H%M%S')
+            self.get_logger().warn(
+                f'{run_name}.csv sudah ada, simpan sebagai {run_name_baru}.csv (tidak ditimpa)')
+            run_name = run_name_baru
         self.visit_path = os.path.join(out_dir, f'{run_name}.csv')
         self.batch_path = os.path.join(out_dir, f'{run_name}_batches.csv')
 
@@ -233,12 +251,12 @@ class MetricsLogger(Node):
 
     def close(self):
         if self.core.active:
-            self.get_logger().warn(
-                f'batch {self.core.batch_id} belum selesai saat logger berhenti '
-                '(baris meja yang sudah tercapai tetap tersimpan)')
+            print(f'PERINGATAN: batch {self.core.batch_id} belum selesai saat logger berhenti '
+                  '(baris meja yang sudah tercapai tetap tersimpan)', flush=True)
         self._vf.close()
         self._bf.close()
-        self.get_logger().info(f'tersimpan: {self.visit_path} dan {self.batch_path}')
+        # pakai print: setelah Ctrl+C, logger ROS sudah tidak bisa mengirim ke /rosout
+        print(f'tersimpan: {self.visit_path} dan {self.batch_path}', flush=True)
 
 
 class _FlushWriter:
@@ -257,7 +275,8 @@ def main(args=None):
     node = MetricsLogger()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
+        # Ctrl+C -> keluar bersih, CSV tetap ditutup di finally
         pass
     finally:
         node.close()

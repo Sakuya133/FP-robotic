@@ -3,7 +3,7 @@
 <package format="3">
   <name>resto_bot</name>
   <version>0.1.0</version>
-  <description>Simulasi robot pengantar makanan restoran (TurtleBot3 + Gazebo Harmonic) untuk FP Robotika</description>
+  <description>Simulasi robot pengantar makanan restoran (TurtleBot3 Waffle + Gazebo Harmonic + Nav2, ROS 2 Jazzy) untuk FP Robotika</description>
   <maintainer email="malekaghaniya0809@gmail.com">Maleka Ghaniya</maintainer>
   <license>Apache-2.0</license>
 
@@ -28,7 +28,14 @@
   <exec_depend>rclpy</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>nav2_simple_commander</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
+  <!-- baca peta .pgm untuk hitung jarak mode optimal -->
+  <exec_depend>python3-pil</exec_depend>
+  <!-- grafik analyze_experiment.py / experiment_offline.py -->
+  <exec_depend>python3-matplotlib</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
 
   <!-- Kerjaan Jow -->
   <exec_depend>nav2_bringup</exec_depend>

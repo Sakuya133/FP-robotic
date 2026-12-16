@@ -1,0 +1,7 @@
+metrik,fifo,optimal,hemat_persen
+jarak_total_m,276.935,248.261,10.4
+durasi_total_s,2451.810,2212.840,9.7
+waktu_tunggu_rata2_s,113.440,111.316,1.9
+jarak_rata2_per_batch_m,27.694,24.826,10.4
+durasi_rata2_per_batch_s,245.181,221.284,9.7
+meja_dilewati,0,0,-

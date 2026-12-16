@@ -2,13 +2,22 @@
 
 Proyek Akhir (Final Project) Mata Kuliah Robotika — Teknik Informatika, Institut Teknologi Sepuluh Nopember (ITS).
 
-## Konsep Proyek
+## Deskripsi
 
-**RestoBot** adalah sistem navigasi otonom berbasis **ROS 2** yang mensimulasikan robot pelayan restoran menggunakan platform **TurtleBot3 Waffle** (`resto_waffle`) pada lingkungan simulasi **Gazebo**. Proyek ini mengadopsi topik **Autonomous Navigation** dengan alur kerja:
+**RestoBot** adalah robot pelayan restoran otonom berbasis **ROS 2 Jazzy** yang disimulasikan di
+**Gazebo Harmonic** dengan robot **TurtleBot3 Waffle** (`resto_waffle`). Alurnya:
 
-1. **Pemetaan Ruangan (SLAM)**: Membangun peta digital area restoran (`restaurant.pgm` & `restaurant.yaml`) yang mencakup dapur, lorong, dan area meja pelanggan menggunakan **SLAM Toolbox**.
-2. **Navigasi Otonom (Nav2)**: Menggerakkan robot secara otonom dari area dapur menuju titik koordinat meja pelanggan (`tables.yaml`) sambil menghindari rintangan dinamis maupun statis.
-3. **Manajemen Pesanan & Pengantaran**: Mengatur antrean tujuan meja secara satuan maupun *batch* menggunakan node Python kustom (`order_manager.py`, `send_batches.py`, `pick_points.py`, dan `metrics_logger.py`).
+1. **Pemetaan (SLAM)** — peta restoran (`maps/restaurant.pgm` + `.yaml`) dibuat dengan **SLAM Toolbox**.
+2. **Navigasi otonom (Nav2)** — robot berangkat dari depan dapur ke titik berhenti di samping meja
+   (`config/tables.yaml`), menghindari halangan, lalu kembali ke dapur. Dapur dan area belakang bar
+   ditandai **keepout** supaya robot tidak masuk.
+3. **Manajemen pesanan** — `order_manager` menerima pesanan di topic `/order` (mis. `"3,5,1"`),
+   menyimpan antrean, dan menjalankan state machine
+   `IDLE → LOADING → DELIVERING → SERVING → … → RETURNING → IDLE`.
+4. **Inovasi** — mode **optimal** (urutan meja dengan jarak terpendek) dan **sisip pesanan dinamis**
+   (pesanan baru digabung ke rute yang sedang berjalan, dengan prioritas umur pesanan).
+5. **Eksperimen** — `send_batches` + `metrics_logger` + `analyze_experiment.py` untuk membandingkan
+   FIFO vs optimal, plus `experiment_offline.py` untuk eksperimen tanpa Gazebo.
 
 ---
 
@@ -25,76 +34,124 @@ Proyek Akhir (Final Project) Mata Kuliah Robotika — Teknik Informatika, Instit
 
 ---
 
-## Versi ROS & Gazebo
+## Versi & Dependensi
 
-* **Lingkungan**: Terminal Linux / Ubuntu (`22.04 LTS` atau `24.04 LTS` — native, WSL2, atau VM)
-* **ROS 2**: Humble Hawksbill / Jazzy Jalisco
-* **Simulator**: Gazebo Sim (Harmonic / Fortress) via `ros_gz`
-* **Stack Navigasi**: Nav2 & SLAM Toolbox
+* **OS**: Ubuntu **24.04 LTS** (native, WSL2, atau VM)
+* **ROS 2**: **Jazzy Jalisco** (konfigurasi Nav2 & bridge dibuat untuk Jazzy; Humble tidak didukung)
+* **Simulator**: Gazebo **Harmonic** via `ros_gz`
+* **Navigasi**: Nav2 (`navigation2`, `nav2_bringup`, `nav2_simple_commander`) & SLAM Toolbox
+* **Python**: `python3-yaml`, `python3-pil` (Pillow, baca peta), `python3-matplotlib` (grafik),
+  `python3-pytest` (tes)
+* **Pesan ROS**: `std_msgs`, `geometry_msgs`, `nav_msgs`
+
+```bash
+sudo apt update
+sudo apt install -y \
+  ros-jazzy-navigation2 \
+  ros-jazzy-nav2-bringup \
+  ros-jazzy-slam-toolbox \
+  ros-jazzy-ros-gz \
+  ros-jazzy-turtlebot3-gazebo \
+  ros-jazzy-turtlebot3-teleop \
+  ros-jazzy-rviz2 \
+  python3-colcon-common-extensions \
+  python3-rosdep \
+  python3-yaml python3-pil python3-matplotlib python3-pytest
+```
 
 ---
 
-## Perintah Install
+## Build
 
-1. **Install paket dependensi ROS 2 (ganti `<distro>` dengan `humble` atau `jazzy`):**
-   ```bash
-   sudo apt update
-   sudo apt install -y \
-     ros-<distro>-navigation2 \
-     ros-<distro>-nav2-bringup \
-     ros-<distro>-slam-toolbox \
-     ros-<distro>-ros-gz \
-     ros-<distro>-turtlebot3* \
-     ros-<distro>-rviz2 \
-     python3-colcon-common-extensions \
-     python3-yaml
-
-2. **Buat workspace ROS 2 dan clone repositori:**
-
-```
+```bash
 mkdir -p ~/ros2_ws/src
 cd ~/ros2_ws/src
-git clone <URL_REPO_GITHUB> FP-robotic
-```
+git clone https://github.com/Sakuya133/FP-robotic.git FP-robotic
 
-3. **Install dependensi paket menggunakan rosdep:**
-```
 cd ~/ros2_ws
-rosdep update
+source /opt/ros/jazzy/setup.bash
+sudo rosdep init 2>/dev/null; rosdep update
 rosdep install --from-paths src --ignore-src -r -y
-```
-
-4. **Build workspace dengan colcon:**
-```
-cd ~/ros2_ws
 colcon build --symlink-install
-```
-
-5. **Source environment workspace:**
-```
 source ~/ros2_ws/install/setup.bash
 ```
 
+Tambahkan `source ~/ros2_ws/install/setup.bash` di **setiap terminal baru**.
+
+Tes otomatis (tanpa Gazebo):
+
+```bash
+cd ~/ros2_ws/src/FP-robotic/resto_bot
+python3 -m pytest -v test/
+```
+
 ---
 
-## Demo Halangan di Lorong (Spawn Kotak Rintangan)
+## Cara Menjalankan
 
-Untuk mengetes kemampuan robot (Nav2) menghindari rintangan baru dan mencari jalan alternatif saat simulasi sedang berjalan (`bringup.launch.py` atau `restaurant_world.launch.py`), jalankan **satu perintah** berikut di terminal baru (pastikan sudah `source ~/ros2_ws/install/setup.bash`):
+### 1. Mapping (opsional — peta sudah ada di `maps/`)
 
-### 1. Mode Zigzag — 7 Kotak Formasi Slalom di Lorong Utama (Rekomendasi Demo)
+```bash
+# Terminal 1: Gazebo + SLAM Toolbox + RViz
+ros2 launch resto_bot mapping.launch.py
+# Terminal 2: setir robot dengan keyboard
+TURTLEBOT3_MODEL=waffle ros2 run turtlebot3_teleop teleop_keyboard
+# Terminal 3: simpan peta (selagi mapping masih jalan)
+ros2 run nav2_map_server map_saver_cli -f restaurant --ros-args -p use_sim_time:=true
+```
 
-Memunculkan 7 kotak sekaligus (3 kotak selang-seling menempel ke meja bar + 4 kotak pembatas atas/bawah) membentuk jalur **zigzag** di lorong utama dining dengan semua celah tetap `≥ 0.88 m` (aman dilewati TurtleBot3 + Nav2):
+Kalau peta dibuat ulang, koordinat di `config/tables.yaml` harus dicek lagi
+(ambil titik baru dengan `ros2 run resto_bot pick_points` + tombol *Publish Point* di RViz).
+
+### 2. Bringup (Gazebo + Nav2 + keepout + RViz + order_manager)
+
+```bash
+ros2 launch resto_bot bringup.launch.py                 # mode fifo
+ros2 launch resto_bot bringup.launch.py mode:=optimal   # mode optimal
+ros2 launch resto_bot bringup.launch.py --show-args     # lihat semua argumen
+```
+
+Argumen penting:
+
+| Argumen | Default | Arti |
+| :--- | :--- | :--- |
+| `mode` | `fifo` | `fifo` atau `optimal`. Nilai lain → log error dan pakai `fifo` |
+| `dynamic_insert` | `true` | sisip pesanan baru ke rute yang sedang berjalan |
+| `jarak_nav2` | `true` | mode optimal pakai panjang jalur planner Nav2; `false` = jarak BFS dari peta |
+| `lambda_umur` | `0.5` | bobot umur pesanan saat sisip (`0` = hanya jarak) |
+| `set_initial_pose` | `true` | `false` kalau order_manager di-restart saat robot tidak di dapur |
+| `headless` / `rviz` | `false` / `true` | Gazebo tanpa GUI / nyalakan RViz |
+| `order_delay` | `10.0` | jeda (detik) sebelum order_manager dinyalakan |
+
+### 3. Kirim pesanan
+
+```bash
+# satu pesanan: meja 3, 5, dan 1
+ros2 topic pub --once /order std_msgs/msg/String "{data: '3,5,1'}"
+# lihat status robot (state, rute, meja yang disisipkan, umur pesanan)
+ros2 topic echo /robot_status
+# kirim 10 batch acak (seed 42) satu per satu
+ros2 run resto_bot send_batches
+```
+
+Pesanan yang salah format (`"--5"`, `"abc"`, `""`, `"3,,5"`) hanya memunculkan peringatan, node
+tetap hidup. Meja dobel dalam satu pesanan (`"3,3"`) dilayani sekali.
+
+### 4. Munculkan halangan di lorong
+
+#### Mode zigzag — 7 kotak slalom di lorong utama (rekomendasi demo)
 
 ```bash
 ros2 run ros_gz_sim create -name obstacle_zigzag -file "$(ros2 pkg prefix resto_bot)/share/resto_bot/models/obstacle_zigzag/model.sdf" -x -1.12 -y 0.70 -z 0.0
 ```
 
-Hapus seluruh kotak zigzag sekaligus:
+Hapus:
+
 ```bash
 gz service -s /world/default/remove --reqtype gz.msgs.Entity --reptype gz.msgs.Boolean --timeout 3000 --req 'name: "obstacle_zigzag" type: MODEL'
 ```
 
-### 2. Mode 1 Kotak — Blokir Satu Lorong (Cari Jalan Memutar)
+#### Mode 1 kotak — robot mencari jalan memutar
 
 ```bash
 ros2 run ros_gz_sim create -name obstacle_1 -file "$(ros2 pkg prefix resto_bot)/share/resto_bot/models/obstacle_box/model.sdf" -x -1.10 -y -0.80 -z 0.0
@@ -103,11 +160,161 @@ ros2 run ros_gz_sim create -name obstacle_1 -file "$(ros2 pkg prefix resto_bot)/
 | Lokasi Lorong | `-x` | `-y` | Efek saat Demo |
 | :--- | :---: | :---: | :--- |
 | Lorong utama dining (default, antara meja & bar) | `-1.10` | `-0.80` | Robot menghindari kotak di koridor utama |
-| Lorong antar baris meja (antara Meja 4 & Meja 6) | `-3.35` | `-1.22` | Menutup lorong 90 cm antar baris meja (robot memutar lewat lorong lain) |
-| Lorong antar kolom meja (antara Meja 3 & Meja 4) | `-4.58` | `0.00` | Menutup lorong 90 cm antar kolom meja (robot memutar lewat lorong lain) |
+| Lorong dekat Meja 3 & Meja 5 | `-4.30` | `-1.50` | Jalur ke Meja 3 dan 5 memutar (+1,7 m dan +2,1 m di peta) |
+| Lorong antara Meja 1 & Meja 3 | `-4.20` | `0.80` | Jalur ke Meja 1 memutar (+2,7 m di peta) |
 
-Hapus kotak tunggal:
+Hapus:
+
 ```bash
 gz service -s /world/default/remove --reqtype gz.msgs.Entity --reptype gz.msgs.Boolean --timeout 3000 --req 'name: "obstacle_1" type: MODEL'
 ```
 
+Semua posisi di atas sudah dicek dengan `python3 cek_halangan.py`: tepi kotak berjarak >= 0,5 m dari
+titik berhenti dapur dan semua meja, dan semua meja tetap bisa dicapai. Posisi lama
+`(-3.35, -1.22)` ternyata **tepat di titik berhenti Meja 6** (Meja 6 jadi tak terjangkau), dan
+`(-4.58, 0.00)` hanya 0,35 m dari titik berhenti Meja 3, jadi keduanya diganti.
+
+> Catatan: lidar TurtleBot3 hanya melihat kaki kursi, jadi di peta lorong antar meja terlihat
+> lebih lebar dari aslinya. Tambahan jarak di tabel dihitung dengan robot menjaga jarak 0,25 m
+> dari halangan; kalau Nav2 memilih menyelinap di celah sempit, robot tetap harus menghindari
+> kotak. Untuk demo jalan memutar yang paling jelas, pakai **mode zigzag**.
+
+### 5. Eksperimen
+
+**Di Gazebo (FIFO vs optimal):**
+
+```bash
+# Terminal 1
+ros2 launch resto_bot bringup.launch.py mode:=fifo dynamic_insert:=false
+# Terminal 2
+ros2 run resto_bot metrics_logger --ros-args -p use_sim_time:=true -p run_name:=fifo_seed42
+# Terminal 3
+ros2 run resto_bot send_batches --ros-args -p seed:=42 -p n_batches:=10
+# ulangi dengan mode:=optimal dynamic_insert:=false dan run_name:=optimal_seed42, lalu:
+python3 analyze_experiment.py --fifo ~/resto_metrics/fifo_seed42 --optimal ~/resto_metrics/optimal_seed42
+```
+
+**Offline, tanpa Gazebo (dari peta):**
+
+```bash
+python3 experiment_offline.py --out hasil_offline
+python3 analyze_experiment.py --fifo hasil_offline/offline_fifo_seed42 \
+    --optimal hasil_offline/offline_optimal_seed42 --out hasil_offline --name offline_seed42
+```
+
+---
+
+## Mode Pelayanan
+
+### FIFO
+
+Meja dikunjungi persis sesuai urutan di pesanan.
+
+### Optimal (inovasi #1)
+
+Untuk satu batch, robot mencoba **semua urutan meja** lalu memilih urutan dengan total jarak
+`dapur → meja … → dapur` paling kecil.
+
+* **Kenapa brute force?** Satu batch paling banyak 6 meja, jadi hanya ada 6! = **720** urutan.
+  Komputer menghitungnya dalam hitungan milidetik dan hasilnya **pasti** optimal.
+* **Jarak antar titik** (disimpan di cache):
+  1. `use_nav2:=true` → panjang jalur dari planner Nav2 (`BasicNavigator.getPath()`),
+  2. kalau gagal / mode dummy → jarak jalan di peta occupancy (BFS/Dijkstra, robot dijaga 0,20 m
+     dari dinding, area keepout tidak dilewati),
+  3. terakhir → jarak garis lurus.
+* Setiap batch dicatat di log: `[PLAN] fifo [2, 1, 6, 3, 8] = 33.03 m | optimal [2, 8, 1, 3, 6] = 27.43 m`.
+
+### Sisip pesanan dinamis + prioritas umur (inovasi #2)
+
+Setiap kali robot selesai menyajikan di satu meja, `order_manager` mengecek antrean. Kalau ada
+pesanan baru, mejanya **digabung ke sisa rute** (selama total meja dalam satu perjalanan ≤
+`max_meja` = 6, kapasitas nampan), lalu urutan sisa rute dihitung ulang dengan biaya:
+
+```
+biaya = total_jarak + lambda_umur × Σ umur_pesanan tiap meja saat robot tiba
+umur_pesanan saat tiba = umur sekarang + (jarak sampai meja itu / kecepatan_robot) + waktu menyajikan meja sebelumnya
+```
+
+* `lambda_umur = 0.5` berarti 1 detik menunggu dihargai sama dengan 0,5 m jalan tambahan.
+* **Anti disalip:** meja yang pesanannya sudah menunggu ≥ `batas_umur` (120 s) **wajib** dikunjungi
+  lebih dulu, jadi pesanan lama tidak terus-terusan disalip pesanan baru.
+* Meja yang sudah ada di sisa rute tidak dikunjungi dua kali (waktu pesan yang lebih lama dipakai).
+* Mode `fifo` + sisip: meja baru ditaruh di belakang sisa rute.
+* `/robot_status` berisi `route`, `inserted` (meja yang disisipkan), `umur_tertua`, `umur_meja`.
+* **Asumsi model:** makanan untuk meja sisipan dianggap sudah ikut terbawa di nampan robot. Di
+  restoran sungguhan, sisip hanya masuk akal untuk barang yang sudah ada di robot.
+
+### Keandalan
+
+* Meja gagal dicapai → **coba lagi 1×**, baru dilewati.
+* Gagal pulang ke dapur → coba lagi 1×; kalau tetap gagal, state `GAGAL_PULANG`: batch berikutnya
+  **ditahan** dan robot mencoba pulang lagi tiap 10 detik.
+* Semua fitur baru bisa dimatikan: `mode:=fifo dynamic_insert:=false jarak_nav2:=false`.
+
+---
+
+## Hasil Eksperimen
+
+> **Sumber angka: PETA, bukan Gazebo.** Pada saat penulisan, Nav2/Gazebo belum bisa dijalankan di
+> mesin pengujian, jadi angka di bawah dihitung `experiment_offline.py` dari peta restoran:
+> jarak = jalan terpendek di peta, waktu = jarak / 0,12 m/s + 3 s muat + 3 s saji per meja.
+> Urutan meja dipilih dengan fungsi yang sama dengan `order_manager`. Data & log lengkap di
+> `docs/progress/2026-12-16/`.
+
+### FIFO vs optimal (seed 42, 10 batch, 3–5 meja per batch)
+
+| Metrik | FIFO | Optimal | Hemat |
+| :--- | ---: | ---: | ---: |
+| Jarak total | 276,9 m | 248,3 m | **10,4 %** |
+| Durasi total | 2451,8 s | 2212,8 s | 9,7 % |
+| Waktu tunggu rata-rata per meja | 113,4 s | 111,3 s | 1,9 % |
+
+Di 20 seed lain (1–20), mode optimal menghemat rata-rata **13,2 %** jarak (min 5,3 %, maks 17,6 %).
+
+![Jarak & durasi per batch](docs/progress/2026-12-16/eksperimen/offline_seed42_batches.png)
+
+### Sisip pesanan dinamis (pesanan datang tiap 60 detik, mode optimal)
+
+| Metrik | `dynamic_insert=false` | `dynamic_insert=true` |
+| :--- | ---: | ---: |
+| Jarak total | 248,3 m | 153,2 m |
+| Waktu tunggu rata-rata per meja | 842,3 s | 392,3 s |
+| Waktu tunggu terlama | 1598,0 s | 755,0 s |
+| Semua pesanan selesai | 2212,8 s | 1369,8 s |
+| Jumlah pulang ke dapur | 10 | 5 |
+
+Sisip pesanan paling berguna saat restoran ramai (pesanan datang lebih cepat dari robot
+menyelesaikannya). Saat sepi (pesanan tiap 240 s) hasilnya sama dengan tanpa sisip.
+
+![Sisip pesanan dinamis](docs/progress/2026-12-16/eksperimen/dinamis_seed42.png)
+
+---
+
+## Struktur Folder
+
+```
+FP-robotic/
+├── README.md
+├── analyze_experiment.py      # bandingkan CSV FIFO vs optimal -> CSV + grafik PNG
+├── experiment_offline.py      # eksperimen dari peta (tanpa Gazebo)
+├── cek_halangan.py            # cek posisi kotak demo vs titik berhenti meja
+├── create_keepout.py          # buat maps/keepout_mask.pgm
+├── docs/
+│   ├── PROGRESS.md            # backlog, status, bukti
+│   ├── denah_ukuran.png
+│   └── progress/2026-12-16/   # log tes, hasil eksperimen, grafik
+└── resto_bot/                 # package ROS 2 (ament_python)
+    ├── config/                # nav2_params, tables, bridge, slam
+    ├── launch/                # bringup, restaurant_world, mapping
+    ├── maps/                  # restaurant, keepout_mask
+    ├── models/                # resto_waffle, obstacle_box, obstacle_zigzag
+    ├── worlds/restaurant.sdf
+    ├── rviz/
+    ├── test/                  # pytest tanpa Gazebo
+    └── resto_bot/
+        ├── order_manager.py   # antrean + state machine + mode optimal + sisip
+        ├── rute.py            # parsing pesanan, jarak peta, brute force, sisip
+        ├── send_batches.py    # kirim batch acak (seed tetap)
+        ├── metrics_logger.py  # catat jarak & waktu ke CSV
+        └── pick_points.py     # ambil koordinat meja dari RViz
+```

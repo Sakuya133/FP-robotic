@@ -27,26 +27,16 @@ Urutan dalam batch penting: FIFO melayani apa adanya, mode optimal boleh menyusu
 """
 
 import json
-import random
 import sys
 import time
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_msgs.msg import String
 
-
-def make_batches(seed, n_batches, min_size, max_size, tables):
-    """Hasilkan daftar batch (list of list int). Deterministik untuk seed yang sama."""
-    rng = random.Random(seed)
-    tables = list(tables)
-    max_size = min(max_size, len(tables))
-    min_size = min(min_size, max_size)
-    batches = []
-    for _ in range(n_batches):
-        size = rng.randint(min_size, max_size)
-        batches.append(rng.sample(tables, size))
-    return batches
+# make_batches dipindah ke rute.py supaya bisa dipakai eksperimen offline juga
+from resto_bot.rute import make_batches
 
 
 class BatchSender(Node):
@@ -170,8 +160,8 @@ def main(args=None):
     code = 1
     try:
         code = node.run()
-    except KeyboardInterrupt:
-        node.get_logger().warn('dihentikan oleh user')
+    except (KeyboardInterrupt, ExternalShutdownException):
+        print('send_batches dihentikan oleh user')
     finally:
         node.destroy_node()
         if rclpy.ok():

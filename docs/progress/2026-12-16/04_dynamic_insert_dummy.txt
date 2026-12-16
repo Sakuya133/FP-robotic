@@ -1,0 +1,45 @@
+# Tes sisip pesanan dinamis (dummy, mode optimal) (2026-12-16 20:42:15)
+# Pesanan '3,5' dikirim, lalu saat robot masih menuju meja 3 dikirim '8,5' (meja 5 dobel -> dilayani sekali).
+$ ros2 topic pub --once /order std_msgs/msg/String '{data: "3,5"}'
+$ ros2 topic pub --once /order std_msgs/msg/String '{data: "8,5"}'
+
+===== log order_manager =====
+[INFO] [1797428535.656654804] [order_manager]: tables_file dimuat: ~/FP-robotic/resto_bot/config/tables.yaml
+[INFO] [1797428535.794572499] [order_manager]: peta untuk hitung jarak dimuat: ~/FP-robotic/resto_bot/maps/restaurant.yaml
+[INFO] [1797428535.797377824] [order_manager]: order_manager siap | mode=optimal use_nav2=False dynamic_insert=True | 8 meja termuat
+[INFO] [1797428542.287244767] [order_manager]: pesanan diterima -> batch [3, 5] | antrean=[[3, 5]]
+[INFO] [1797428542.403691169] [order_manager]: [PLAN] fifo [3, 5] = 16.61 m | optimal [3, 5] = 16.61 m | hemat 0.00 m
+[INFO] [1797428542.404002834] [order_manager]: IDLE -> LOADING
+[INFO] [1797428543.497411843] [order_manager]: [DUMMY] menuju (6.89, -1.67) ~3.0s
+[INFO] [1797428543.497787087] [order_manager]: LOADING -> DELIVERING(3)
+[INFO] [1797428545.337623396] [order_manager]: pesanan diterima -> batch [8, 5] | antrean=[[8, 5]]
+[INFO] [1797428546.497288208] [order_manager]: DELIVERING -> SERVING(3)
+[INFO] [1797428547.632956496] [order_manager]: [SISIP] meja baru [8] disisipkan | sisa rute lama [5] -> [5, 8] | antrean=[]
+[INFO] [1797428547.633259886] [order_manager]: [DUMMY] menuju (7.60, -1.18) ~3.0s
+[INFO] [1797428547.633460983] [order_manager]: SERVING -> DELIVERING(5)
+[INFO] [1797428550.697444313] [order_manager]: DELIVERING -> SERVING(5)
+[INFO] [1797428551.797308080] [order_manager]: [DUMMY] menuju (5.18, -7.10) ~3.0s
+[INFO] [1797428551.797554563] [order_manager]: SERVING -> DELIVERING(8)
+[INFO] [1797428554.897237826] [order_manager]: DELIVERING -> SERVING(8)
+[INFO] [1797428555.997367325] [order_manager]: [DUMMY] menuju (0.00, 0.00) ~3.0s
+[INFO] [1797428555.997693066] [order_manager]: SERVING -> RETURNING
+[INFO] [1797428559.097495219] [order_manager]: RETURNING -> IDLE
+
+===== contoh /robot_status (saat ada meja disisipkan) =====
+{"state": "DELIVERING", "table": 5, "batch": [3, 5], "mode": "optimal", "route": [3, 5, 8], "queue": [], "inserted": [8], "umur_tertua": 5.3, "umur_meja": {"5": 5.3, "8": 2.3}}
+{"state": "DELIVERING", "table": 5, "batch": [3, 5], "mode": "optimal", "route": [3, 5, 8], "queue": [], "inserted": [8], "umur_tertua": 5.5, "umur_meja": {"5": 5.5, "8": 2.5}}
+{"state": "DELIVERING", "table": 5, "batch": [3, 5], "mode": "optimal", "route": [3, 5, 8], "queue": [], "inserted": [8], "umur_tertua": 6.5, "umur_meja": {"5": 6.5, "8": 3.5}}
+
+# Tes yang sama dengan dynamic_insert:=false (pesanan kedua jadi batch sendiri):
+$ ros2 topic pub --once /order std_msgs/msg/String '{data: "3,5"}'
+$ ros2 topic pub --once /order std_msgs/msg/String '{data: "8,5"}'
+[INFO] [1797428575.764377271] [order_manager]: pesanan diterima -> batch [3, 5] | antrean=[[3, 5]]
+[INFO] [1797428575.896131903] [order_manager]: IDLE -> LOADING
+[INFO] [1797428576.989755855] [order_manager]: LOADING -> DELIVERING(3)
+[INFO] [1797428581.737839175] [order_manager]: pesanan diterima -> batch [8, 5] | antrean=[[8, 5]]
+[INFO] [1797428585.289603263] [order_manager]: SERVING -> RETURNING
+[INFO] [1797428588.389286549] [order_manager]: RETURNING -> IDLE
+[INFO] [1797428588.533035001] [order_manager]: IDLE -> LOADING
+[INFO] [1797428589.589674301] [order_manager]: LOADING -> DELIVERING(8)
+[INFO] [1797428597.989573908] [order_manager]: SERVING -> RETURNING
+[INFO] [1797428601.089305414] [order_manager]: RETURNING -> IDLE

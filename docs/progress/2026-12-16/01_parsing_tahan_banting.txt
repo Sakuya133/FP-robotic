@@ -1,0 +1,83 @@
+# Tes parsing /order tahan banting + Ctrl+C bersih (2026-12-16 20:41:04)
+# order_manager (dummy) + metrics_logger dijalankan, lalu dikirim pesanan aneh.
+$ ros2 topic pub --once /order std_msgs/msg/String '{data: "--5"}'
+$ ros2 topic pub --once /order std_msgs/msg/String '{data: "abc"}'
+$ ros2 topic pub --once /order std_msgs/msg/String '{data: ""}'
+$ ros2 topic pub --once /order std_msgs/msg/String '{data: "3,,5"}'
+$ ros2 topic pub --once /order std_msgs/msg/String '{data: " 2 , 1 "}'
+$ ros2 topic pub --once /order std_msgs/msg/String '{data: "3,3"}'
+$ ros2 topic pub --once /order std_msgs/msg/String '{data: "99"}'
+$ ros2 topic pub --once /order std_msgs/msg/String '{data: "-1"}'
+$ ros2 topic pub --once /order std_msgs/msg/String '{data: "1.5"}'
+$ ros2 topic pub --once /order std_msgs/msg/String '{data: "²"}'
+  -> order_manager MASIH HIDUP
+  -> metrics_logger MASIH HIDUP
+
+# Ctrl+C (SIGINT) ke kedua node
+  exit code order_manager: 0
+  exit code metrics_logger: 0
+
+===== log order_manager =====
+[INFO] [1797428464.432665576] [order_manager]: tables_file dimuat: ~/FP-robotic/resto_bot/config/tables.yaml
+[INFO] [1797428464.570418306] [order_manager]: peta untuk hitung jarak dimuat: ~/FP-robotic/resto_bot/maps/restaurant.yaml
+[INFO] [1797428464.572699096] [order_manager]: order_manager siap | mode=fifo use_nav2=False dynamic_insert=True | 8 meja termuat
+[WARN] [1797428468.133640425] [order_manager]: token pesanan invalid: "--5" (diabaikan)
+[WARN] [1797428468.133939286] [order_manager]: pesanan "--5" tidak menghasilkan meja valid, dibuang
+[WARN] [1797428471.088985020] [order_manager]: token pesanan invalid: "abc" (diabaikan)
+[WARN] [1797428471.089392745] [order_manager]: pesanan "abc" tidak menghasilkan meja valid, dibuang
+[WARN] [1797428474.145878751] [order_manager]: pesanan "" tidak menghasilkan meja valid, dibuang
+[INFO] [1797428477.098036367] [order_manager]: pesanan diterima -> batch [3, 5] | antrean=[[3, 5]]
+[INFO] [1797428477.172937499] [order_manager]: IDLE -> LOADING
+[INFO] [1797428477.772967846] [order_manager]: [DUMMY] menuju (6.89, -1.67) ~0.5s
+[INFO] [1797428477.773391030] [order_manager]: LOADING -> DELIVERING(3)
+[INFO] [1797428478.372900831] [order_manager]: DELIVERING -> SERVING(3)
+[INFO] [1797428478.972817756] [order_manager]: [DUMMY] menuju (7.60, -1.18) ~0.5s
+[INFO] [1797428478.973216023] [order_manager]: SERVING -> DELIVERING(5)
+[INFO] [1797428479.573031347] [order_manager]: DELIVERING -> SERVING(5)
+[INFO] [1797428480.150996006] [order_manager]: pesanan diterima -> batch [2, 1] | antrean=[[2, 1]]
+[INFO] [1797428480.172855739] [order_manager]: [SISIP] meja baru [2, 1] disisipkan | sisa rute lama [] -> [2, 1] | antrean=[]
+[INFO] [1797428480.173270828] [order_manager]: [DUMMY] menuju (4.44, -4.12) ~0.5s
+[INFO] [1797428480.173583305] [order_manager]: SERVING -> DELIVERING(2)
+[INFO] [1797428480.773037942] [order_manager]: DELIVERING -> SERVING(2)
+[INFO] [1797428481.273131446] [order_manager]: [DUMMY] menuju (6.92, -4.12) ~0.5s
+[INFO] [1797428481.273502432] [order_manager]: SERVING -> DELIVERING(1)
+[INFO] [1797428481.872799264] [order_manager]: DELIVERING -> SERVING(1)
+[INFO] [1797428482.373030697] [order_manager]: [DUMMY] menuju (0.00, 0.00) ~0.5s
+[INFO] [1797428482.373378400] [order_manager]: SERVING -> RETURNING
+[INFO] [1797428482.972933497] [order_manager]: RETURNING -> IDLE
+[WARN] [1797428483.104779283] [order_manager]: meja 3 dobel di satu pesanan, dilayani sekali
+[INFO] [1797428483.105213138] [order_manager]: pesanan diterima -> batch [3] | antrean=[[3]]
+[INFO] [1797428483.172790135] [order_manager]: IDLE -> LOADING
+[INFO] [1797428483.673049791] [order_manager]: [DUMMY] menuju (6.89, -1.67) ~0.5s
+[INFO] [1797428483.673438310] [order_manager]: LOADING -> DELIVERING(3)
+[INFO] [1797428484.272851933] [order_manager]: DELIVERING -> SERVING(3)
+[INFO] [1797428484.872944740] [order_manager]: [DUMMY] menuju (0.00, 0.00) ~0.5s
+[INFO] [1797428484.873298514] [order_manager]: SERVING -> RETURNING
+[INFO] [1797428485.472796174] [order_manager]: RETURNING -> IDLE
+[WARN] [1797428486.073165931] [order_manager]: meja 99 tidak ada di tables_file (diabaikan)
+[WARN] [1797428486.073549351] [order_manager]: pesanan "99" tidak menghasilkan meja valid, dibuang
+[WARN] [1797428489.120626758] [order_manager]: nomor meja harus positif: "-1" (diabaikan)
+[WARN] [1797428489.121047778] [order_manager]: pesanan "-1" tidak menghasilkan meja valid, dibuang
+[WARN] [1797428492.074631687] [order_manager]: token pesanan invalid: "1.5" (diabaikan)
+[WARN] [1797428492.074911682] [order_manager]: pesanan "1.5" tidak menghasilkan meja valid, dibuang
+[WARN] [1797428495.141805929] [order_manager]: token pesanan invalid: "²" (diabaikan)
+[WARN] [1797428495.142227050] [order_manager]: pesanan "²" tidak menghasilkan meja valid, dibuang
+
+===== log metrics_logger =====
+[INFO] [1797428464.473891050] [metrics_logger]: metrics_logger siap | /tmp/tes_live/m/tes.csv | /tmp/tes_live/m/tes_batches.csv
+[INFO] [1797428477.173867494] [metrics_logger]: batch 1 mulai | mode=fifo | route=[3, 5]
+[INFO] [1797428482.973837253] [metrics_logger]: batch 1 selesai | 5.8s | 0.00 m | dilayani 4, dilewati 0
+[INFO] [1797428483.173715933] [metrics_logger]: batch 2 mulai | mode=fifo | route=[3]
+[INFO] [1797428485.473587258] [metrics_logger]: batch 2 selesai | 2.3s | 0.00 m | dilayani 1, dilewati 0
+tersimpan: /tmp/tes_live/m/tes.csv dan /tmp/tes_live/m/tes_batches.csv
+
+===== jumlah baris 'Traceback' di kedua log: 0
+
+# Jalankan metrics_logger lagi dengan run_name sama (tidak boleh menimpa):
+[WARN] [1797428504.838557181] [metrics_logger]: tes.csv sudah ada, simpan sebagai tes_20261216_204144.csv (tidak ditimpa)
+[INFO] [1797428504.871409233] [metrics_logger]: metrics_logger siap | /tmp/tes_live/m/tes_20261216_204144.csv | /tmp/tes_live/m/tes_20261216_204144_batches.csv
+  isi folder: tes_<jam>_batches.csv tes_<jam>.csv tes_batches.csv tes.csv 
+
+# Mode salah ketik:
+[ERROR] [1797428508.979494025] [order_manager]: mode "optimall" tidak dikenal (pilihan: fifo | optimal). PAKAI MODE fifo.
+[INFO] [1797428509.125017743] [order_manager]: order_manager siap | mode=fifo use_nav2=False dynamic_insert=True | 8 meja termuat
