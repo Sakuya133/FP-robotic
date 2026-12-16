@@ -2,6 +2,12 @@
 
 Branch: `final-polish`. Semua bukti ada di [`docs/progress/2026-12-16/`](progress/2026-12-16/).
 
+> **Update 17 Desember 2026:** paket Nav2 + turtlebot3_gazebo sudah terpasang, jadi item yang
+> tadinya "gagal di mesin uji / belum dites" diulang dan **lolos** (build, 16 tes pytest,
+> `--show-args`, state machine + mode optimal live). Bukti: [`docs/progress/2026-12-17/`](progress/2026-12-17/).
+> Panduan demo: [`docs/DEMO.md`](DEMO.md). Penjelasan untuk dosen: [`docs/CARA_KERJA.md`](CARA_KERJA.md).
+> Yang masih kurang hanya **screenshot Gazebo/RViz** (butuh GUI, ambil manual — daftar di bawah).
+
 ## Status backlog
 
 | Tugas backlog | Status | File bukti |
@@ -22,7 +28,7 @@ Branch: `final-polish`. Semua bukti ada di [`docs/progress/2026-12-16/`](progres
 | Eksperimen sisip dinamis false vs true | Selesai **offline dari peta** | `eksperimen/dinamis_seed42.*` |
 | README final + dependensi | Selesai | `README.md`, `resto_bot/package.xml` |
 | `colcon build` dari clone bersih | Selesai | `06_colcon_build_clean_clone.txt` |
-| `ros2 launch ... --show-args` | Gagal di mesin uji (Nav2 & turtlebot3_gazebo belum terpasang); launch file terbukti bisa dimuat | `06_colcon_build_clean_clone.txt` |
+| `ros2 launch ... --show-args` | **Selesai (17 Des)** — jalan penuh setelah Nav2 & turtlebot3_gazebo terpasang | `../2026-12-17/03_show_args.txt` |
 | Screenshot Gazebo / RViz | **Belum** — harus diambil manual (lihat di bawah) | — |
 
 ## Ringkasan temuan & perbaikan
