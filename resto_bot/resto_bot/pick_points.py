@@ -1,18 +1,6 @@
 #!/usr/bin/env python3
-"""Helper ambil koordinat meja dari RViz (ticket #8).
-
-Cara pakai:
-  1. Jalankan node ini.
-  2. Di RViz, klik tombol "Publish Point" (toolbar atas), lalu klik lokasi
-     meja di atas peta.
-  3. Node mencetak satu baris siap-tempel untuk tables.yaml, mis:
-        3: {x: 1.25, y: -0.80, yaw: 0.0}
-     Salin baris itu ke dalam blok 'tables:' di config/tables_dummy.yaml.
-
-Catatan: tombol "Publish Point" RViz mengirim /clicked_point (PointStamped)
-yang hanya berisi posisi, tanpa orientasi, jadi yaw selalu 0.0 (silakan
-sesuaikan manual kalau meja perlu robot menghadap arah tertentu).
-"""
+# ambil koordinat meja dari RViz: klik "Publish Point", node cetak baris buat tables.yaml.
+# /clicked_point cuma punya posisi, jadi yaw selalu 0.0 (atur manual kalau perlu).
 
 import rclpy
 from rclpy.node import Node
@@ -31,7 +19,7 @@ class PickPoints(Node):
     def _on_point(self, msg):
         x = msg.point.x
         y = msg.point.y
-        # Baris dengan indentasi 2 spasi supaya pas di bawah "tables:".
+        # indent 2 spasi biar pas di bawah "tables:"
         line = f'  {self._next_id}: {{x: {x:.2f}, y: {y:.2f}, yaw: 0.0}}'
         self.get_logger().info(
             f'titik meja #{self._next_id} (frame={msg.header.frame_id}) -> salin baris di bawah:')

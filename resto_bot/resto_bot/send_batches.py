@@ -1,30 +1,7 @@
 #!/usr/bin/env python3
-"""send_batches.py - kirim N batch pesanan ke /order dengan seed tetap (task #27).
-
-Seed yang sama -> daftar batch yang SAMA PERSIS di setiap run, jadi eksperimen
-FIFO vs optimal (task #29) membandingkan beban kerja yang identik.
-
-Pemakaian (robot + order_manager harus sudah jalan, mis. lewat bringup.launch.py):
-
-    ros2 run resto_bot send_batches
-    ros2 run resto_bot send_batches --ros-args -p seed:=7 -p n_batches:=5
-
-Parameter:
-  seed            (int,   42)   seed generator acak
-  n_batches       (int,   10)   jumlah batch
-  min_size        (int,    3)   minimal meja per batch
-  max_size        (int,    5)   maksimal meja per batch
-  tables          (str, '1,2,3,4,5,6,7,8')  meja yang boleh dipesan
-  wait_idle       (bool, true)  true  = kirim batch berikutnya setelah robot IDLE lagi
-                                false = kirim semua dengan jeda `interval` (antrean menumpuk)
-  interval        (float, 2.0)  jeda antar batch (detik)
-  startup_wait    (float, 60.0) maks. detik menunggu order_manager siap
-  batch_timeout   (float, 900.0) maks. detik menunggu satu batch selesai (waktu nyata)
-  dry_run         (bool, false) hanya cetak daftar batch, tidak mengirim
-
-Satu batch = beberapa meja berbeda (tanpa duplikat), dikirim sebagai "3,5,1".
-Urutan dalam batch penting: FIFO melayani apa adanya, mode optimal boleh menyusun ulang.
-"""
+# send_batches: kirim N batch pesanan ke /order dengan seed tetap.
+# seed sama -> batch sama persis tiap run (buat bandingin FIFO vs optimal).
+# contoh: ros2 run resto_bot send_batches --ros-args -p seed:=7 -p n_batches:=5
 
 import json
 import sys
@@ -35,7 +12,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_msgs.msg import String
 
-# make_batches dipindah ke rute.py supaya bisa dipakai eksperimen offline juga
+# make_batches ada di rute.py biar bisa dipakai eksperimen offline juga
 from resto_bot.rute import make_batches
 
 
@@ -70,15 +47,15 @@ class BatchSender(Node):
         self.state = data.get('state')
         self.queue_len = len(data.get('queue') or [])
 
+    # robot sibuk = state selain IDLE, atau masih ada antrean
     def _busy(self):
-        """Robot sibuk = sedang di state selain IDLE, atau masih ada antrean."""
         return self.state is not None and (self.state != 'IDLE' or self.queue_len > 0)
 
     def _idle(self):
         return self.state == 'IDLE' and self.queue_len == 0
 
+    # spin sampai cond() benar atau waktu habis. True kalau cond terpenuhi
     def _spin_until(self, cond, timeout):
-        """Spin sampai cond() benar atau waktu (detik nyata) habis. True kalau cond terpenuhi."""
         end = time.monotonic() + timeout
         while rclpy.ok():
             if cond():
@@ -132,9 +109,7 @@ class BatchSender(Node):
             self.get_logger().info(f'[{i}/{total}] terkirim: "{msg.data}"')
 
             if wait_idle:
-                # /robot_status terbit 1 Hz: status IDLE yang masih "basi" bisa terbaca
-                # tepat setelah publish. Jadi tunggu dulu sampai robot terlihat sibuk,
-                # baru tunggu sampai IDLE lagi.
+                # tunggu robot kelihatan sibuk dulu, baru tunggu IDLE lagi (status 1 Hz suka basi)
                 if not self._spin_until(self._busy, 15.0):
                     self.get_logger().error(
                         f'batch {i}: robot tidak merespons dalam 15 detik '
