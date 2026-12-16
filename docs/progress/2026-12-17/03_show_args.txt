@@ -1,0 +1,141 @@
+# ros2 launch resto_bot bringup.launch.py --show-args - 17 Desember 2026
+# (dulu 16 Des gagal karena Nav2/tb3_gazebo belum terpasang; sekarang jalan)
+
+Arguments (pass arguments as '<name>:=<value>'):
+urdf_file_name : turtlebot3_waffle.urdf
+
+    'world':
+        File world .sdf untuk Gazebo.
+        (default: '/home/tsakuya/FP-robotic/install/resto_bot/share/resto_bot/worlds/restaurant.sdf')
+
+    'map':
+        Peta untuk map_server + AMCL.
+        (default: '/home/tsakuya/FP-robotic/install/resto_bot/share/resto_bot/maps/restaurant.yaml')
+
+    'params_file':
+        Parameter Nav2.
+        (default: '/home/tsakuya/FP-robotic/install/resto_bot/share/resto_bot/config/nav2_params.yaml')
+
+    'tables_file':
+        Koordinat dapur + meja untuk order_manager.
+        (default: '/home/tsakuya/FP-robotic/install/resto_bot/share/resto_bot/config/tables.yaml')
+
+    'mode':
+        Urutan layani batch: fifo | optimal.
+        (default: 'fifo')
+
+    'use_sim_time':
+        Pakai jam simulasi (Gazebo /clock).
+        (default: 'true')
+
+    'rviz':
+        Nyalakan RViz atau tidak (true/false).
+        (default: 'true')
+
+    'headless':
+        Gazebo tanpa GUI (true/false).
+        (default: 'false')
+
+    'order_delay':
+        Jeda (detik) sebelum order_manager dinyalakan.
+        (default: '10.0')
+
+    'dynamic_insert':
+        Sisipkan pesanan baru ke rute yang sedang berjalan (true/false).
+        (default: 'true')
+
+    'jarak_nav2':
+        Mode optimal pakai panjang jalur Nav2 (false = jarak BFS dari peta).
+        (default: 'true')
+
+    'lambda_umur':
+        Bobot umur pesanan saat sisip (0 = hanya jarak).
+        (default: '0.5')
+
+    'set_initial_pose':
+        false kalau order_manager di-restart saat robot tidak di dapur.
+        (default: 'true')
+
+    'x_pose':
+        Initial X position of robot (in front of kitchen)
+        (default: '1.80')
+
+    'y_pose':
+        Initial Y position of robot (in front of kitchen)
+        (default: '-2.40')
+
+    'yaw_pose':
+        Initial yaw orientation (radians, pi = facing dining area)
+        (default: '3.14159')
+
+    'gz_args':
+        Arguments to be passed to Gazebo Sim
+        (default: '')
+
+    'gz_version':
+        Gazebo Sim's major version
+        (default: '8')
+
+    'ign_args':
+        Deprecated: Arguments to be passed to Gazebo Sim
+        (default: '')
+
+    'ign_version':
+        Deprecated: Gazebo Sim's major version
+        (default: '')
+
+    'debugger':
+        Run in Debugger
+        (default: 'false')
+
+    'debug_env':
+        Debug environment variables
+        (default: 'false')
+
+    'on_exit_shutdown':
+        Shutdown on gz-sim exit
+        (default: 'false')
+
+    'namespace':
+        Top-level namespace
+        (default: '')
+
+    'use_namespace':
+        Whether to apply a namespace to the navigation stack
+        (default: 'false')
+
+    'slam':
+        Whether run a SLAM
+        (default: 'False')
+
+    'autostart':
+        Automatically startup the nav2 stack
+        (default: 'true')
+
+    'use_composition':
+        Whether to use composed bringup
+        (default: 'True')
+
+    'use_respawn':
+        Whether to respawn if a node crashes. Applied when composition is disabled.
+        (default: 'False')
+
+    'log_level':
+        log level
+        (default: 'info')
+
+    'use_localization':
+        Whether to enable localization or not
+        (default: 'True')
+
+    'use_lifecycle_manager':
+        Enable bond connection during node activation
+        (default: 'false')
+
+    'slam_params_file':
+        Full path to the ROS2 parameters file to use for the slam_toolbox node
+        (default: '/opt/ros/jazzy/share/slam_toolbox/config/mapper_params_online_sync.yaml')
+
+    'container_name':
+        the name of conatiner that nodes will load in if use composition
+        (default: 'nav2_container')

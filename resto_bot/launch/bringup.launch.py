@@ -175,10 +175,43 @@ def generate_launch_description():
         }]
     )
 
+    # SPEED FILTER: zona pelan di pintu dapur & sekitar meja (maps/speed_mask)
+    # type=1 (PERCENT), base=100, multiplier=-1 -> batas kecepatan% = 100 - nilai_mask.
+    # Mask putih = 100% (penuh), abu = ~50%. Kalau servernya mati, robot jalan normal.
+    speed_mask_server = Node(
+        package='nav2_map_server',
+        executable='map_server',
+        name='speed_mask_server',
+        output='screen',
+        parameters=[{
+            'use_sim_time': use_sim_time,
+            'yaml_filename': os.path.join(
+                resto_bot_dir, 'maps', 'speed_mask.yaml'),
+            'topic_name': 'speed_filter_mask',
+            'frame_id': 'map',
+        }]
+    )
+
+    speed_filter_info_server = Node(
+        package='nav2_map_server',
+        executable='costmap_filter_info_server',
+        name='speed_costmap_filter_info_server',
+        output='screen',
+        parameters=[{
+            'use_sim_time': use_sim_time,
+            'type': 1,
+            'filter_info_topic': '/speed_filter_info',
+            'mask_topic': '/speed_filter_mask',
+            'base': 100.0,
+            'multiplier': -1.0,
+        }]
+    )
+
+    # satu lifecycle manager untuk kedua filter (keepout + speed)
     keepout_lifecycle_manager = Node(
         package='nav2_lifecycle_manager',
         executable='lifecycle_manager',
-        name='lifecycle_manager_keepout',
+        name='lifecycle_manager_filters',
         output='screen',
         parameters=[{
             'use_sim_time': use_sim_time,
@@ -186,6 +219,8 @@ def generate_launch_description():
             'node_names': [
                 'keepout_mask_server',
                 'keepout_costmap_filter_info_server',
+                'speed_mask_server',
+                'speed_costmap_filter_info_server',
             ],
         }]
     )
@@ -221,6 +256,8 @@ def generate_launch_description():
     ld.add_action(nav2)
     ld.add_action(keepout_mask_server)
     ld.add_action(keepout_filter_info_server)
+    ld.add_action(speed_mask_server)
+    ld.add_action(speed_filter_info_server)
     ld.add_action(keepout_lifecycle_manager)
     ld.add_action(rviz_node)
     ld.add_action(order_manager)

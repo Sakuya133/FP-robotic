@@ -1,0 +1,31 @@
+# colcon build + pytest - 17 Desember 2026
+
+## colcon build --packages-select resto_bot --symlink-install
+Starting >>> resto_bot
+Finished <<< resto_bot [2.50s]
+
+Summary: 1 package finished [2.72s]
+
+## pytest (16 tes, tanpa Gazebo)
+rootdir: /home/tsakuya/FP-robotic/resto_bot
+plugins: ament-flake8-0.17.5, ament-pep257-0.17.5, ament-xmllint-0.17.5, ament-copyright-0.17.5, ament-lint-0.17.5, launch-testing-ros-0.26.13, launch-testing-3.4.12, typeguard-4.1.5, colcon-core-0.21.3, cov-4.1.0
+collecting ... collected 16 items
+
+resto_bot/test/test_order_manager.py::test_mode_tidak_dikenal_jadi_fifo PASSED [  6%]
+resto_bot/test/test_order_manager.py::test_parsing_tidak_crash PASSED    [ 12%]
+resto_bot/test/test_order_manager.py::test_alur_normal_fifo PASSED       [ 18%]
+resto_bot/test/test_order_manager.py::test_meja_gagal_sekali_lalu_retry PASSED [ 25%]
+resto_bot/test/test_order_manager.py::test_meja_gagal_dua_kali_dilewati PASSED [ 31%]
+resto_bot/test/test_order_manager.py::test_gagal_pulang_menahan_batch_berikutnya PASSED [ 37%]
+resto_bot/test/test_order_manager.py::test_optimal_tidak_lebih_jauh_dari_fifo PASSED [ 43%]
+resto_bot/test/test_order_manager.py::test_sisip_pesanan_saat_rute_berjalan PASSED [ 50%]
+resto_bot/test/test_order_manager.py::test_sisip_dimatikan PASSED        [ 56%]
+resto_bot/test/test_order_manager.py::test_sisip_tidak_melebihi_max_meja PASSED [ 62%]
+resto_bot/test/test_order_manager.py::test_sisip_menghitung_meja_yang_sudah_dilayani PASSED [ 68%]
+resto_bot/test/test_rute.py::test_baca_pesanan PASSED                    [ 75%]
+resto_bot/test/test_rute.py::test_make_batches_seed_42 PASSED            [ 81%]
+resto_bot/test/test_rute.py::test_urutan_terbaik_jarak PASSED            [ 87%]
+resto_bot/test/test_rute.py::test_biaya_umur_mendahulukan_meja_lama PASSED [ 93%]
+resto_bot/test/test_rute.py::test_ambil_pesanan_untuk_disisipkan PASSED  [100%]
+
+============================== 16 passed in 4.29s ==============================

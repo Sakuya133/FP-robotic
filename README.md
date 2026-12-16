@@ -87,6 +87,44 @@ python3 -m pytest -v test/
 
 ---
 
+## Alur Program (End-to-End)
+
+Dengan satu perintah `ros2 launch resto_bot bringup.launch.py mode:=optimal`, inilah yang terjadi
+dari awal sampai robot melayani pesanan (urutan nyata dari hasil run):
+
+1. **Set environment** — `TURTLEBOT3_MODEL=waffle` di-set dari dalam launch (user tak perlu export).
+2. **Gazebo + world** — `restaurant.sdf` dimuat, robot `resto_waffle` di-spawn di depan dapur,
+   `ros_gz_bridge` menyambung `/scan`, `/odom`, `/cmd_vel`, `/clock`, `/tf`.
+3. **Nav2 aktif** — `map_server` (peta restoran) + `amcl` + `planner_server` + `controller_server`
+   + `bt_navigator`, ditambah **keepout filter** (dapur & bar) dan **speed filter** (zona pelan
+   pintu dapur & meja). Lifecycle `autostart` → semua node langsung aktif.
+4. **RViz** — menampilkan peta, robot, laser, costmap, dan jalur (bisa dimatikan `rviz:=false`).
+5. **order_manager siap** — setelah ±10 detik node ini jalan, memanggil `setInitialPose(dapur)` +
+   `waitUntilNav2Active()`, jadi robot **langsung terlokalisasi di dapur tanpa klik 2D Pose Estimate**:
+   ```
+   [order_manager]: Nav2 aktif, siap menerima goal
+   [order_manager]: order_manager siap | mode=optimal use_nav2=True dynamic_insert=True | 8 meja termuat
+   ```
+6. **Kirim pesanan** → `order_manager` merencanakan rute (FIFO vs optimal), lalu menjalankan
+   state machine `IDLE → LOADING → DELIVERING → SERVING → … → RETURNING → IDLE`:
+   ```
+   [order_manager]: pesanan diterima -> batch [4, 1, 6, 3]
+   [order_manager]: [PLAN] fifo [4, 1, 6, 3] = 22.06 m | optimal [4, 6, 3, 1] = 18.68 m | hemat 3.37 m
+   [order_manager]: IDLE -> LOADING
+   [order_manager]: LOADING -> DELIVERING(4)
+   ```
+   Nav2 (`getPath`) dipakai menghitung jarak tiap urutan; mode optimal memilih rute terpendek.
+7. **Sisip dinamis** — kalau pesanan baru datang saat robot masih jalan, mejanya digabung ke sisa
+   rute (≤ kapasitas nampan) dan urutan dihitung ulang; `/robot_status` menampilkan
+   `route`, `inserted`, dan `umur_tertua`.
+8. **Pulang** — setelah semua meja terlayani, robot kembali ke dapur (`RETURNING → IDLE`) dan siap
+   menerima batch berikutnya. Gagal pulang → retry lalu `GAGAL_PULANG` (batch berikutnya ditahan).
+
+> Diagram node & topic: [`docs/ARSITEKTUR.md`](docs/ARSITEKTUR.md). Diagram state machine & rumus
+> penjadwalan: [`docs/CARA_KERJA.md`](docs/CARA_KERJA.md). Panduan demo per terminal: [`docs/DEMO.md`](docs/DEMO.md).
+
+---
+
 ## Cara Menjalankan
 
 ### 1. Mapping (opsional — peta sudah ada di `maps/`)

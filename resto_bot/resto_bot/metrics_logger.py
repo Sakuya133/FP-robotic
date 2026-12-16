@@ -77,6 +77,7 @@ class MetricsCore:
         self.visit_open = False
         self.served = 0
         self.skipped = 0
+        self.served_tables = set()
 
     # ---- input ----------------------------------------------------------
     def on_order(self, raw, t):
@@ -104,7 +105,11 @@ class MetricsCore:
 
         if self.active:
             if state == 'DELIVERING':
-                if prev != 'DELIVERING' or table != self.visit_table:
+                # Jangan buka visit baru untuk meja yang sudah dilayani di batch ini.
+                # (Di akhir rute kadang muncul satu DELIVERING lagi dengan meja terakhir
+                # sebelum RETURNING; tanpa jaga ini meja itu salah dihitung "dilewati".)
+                if ((prev != 'DELIVERING' or table != self.visit_table)
+                        and table not in self.served_tables):
                     self._close_visit_skipped()
                     self.visit_table = table
                     self.visit_open = True
@@ -119,6 +124,7 @@ class MetricsCore:
                 self._write_visit(self.visit_table, t, self.seg_dist, t_order_meja)
                 self.visit_open = False
                 self.served += 1
+                self.served_tables.add(self.visit_table)
             elif state == 'RETURNING':
                 self._close_visit_skipped()
             elif state == 'IDLE':
@@ -161,6 +167,7 @@ class MetricsCore:
         self.visit_open = False
         self.served = 0
         self.skipped = 0
+        self.served_tables = set()   # meja yang sudah dilayani di batch ini
         self.log(f'batch {self.batch_id} mulai | mode={self.mode} | route={self.route}')
 
     def _write_visit(self, table, t_arrive, dist, t_order=None):
