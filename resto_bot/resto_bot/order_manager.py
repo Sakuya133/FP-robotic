@@ -1,21 +1,6 @@
 #!/usr/bin/env python3
-"""Order manager robot pelayan restoran (FP Robotika ITS - ticket #3).
-
-Tugas node ini:
-- Terima pesanan di topic /order (contoh data: "3,5,1") -> jadi satu batch.
-- Simpan batch di antrean (deque), proses satu per satu.
-- Jalankan state machine: IDLE -> LOADING -> DELIVERING -> SERVING -> ... -> RETURNING -> IDLE.
-  Kalau gagal pulang ke dapur 2x -> GAGAL_PULANG, coba lagi tiap beberapa detik.
-- Publish status robot (JSON) ke /robot_status setiap ganti state dan rutin 1 Hz.
-- Navigasi lewat abstraksi kecil: DUMMY (timer) atau Nav2 (BasicNavigator).
-
-Fitur tambahan (semua bisa dimatikan lewat parameter):
-- mode:=optimal        urutan meja dengan total jarak paling kecil (brute force).
-- dynamic_insert:=true pesanan baru disisipkan ke rute yang sedang berjalan,
-                       urutan dihitung ulang dengan biaya jarak + umur pesanan.
-
-Sengaja dibuat sederhana dan mudah dibaca untuk keperluan demo.
-"""
+# node order_manager: terima pesanan /order, antre, jalankan state machine, navigasi.
+# fitur: mode optimal (urutan terpendek) + sisip pesanan dinamis.
 
 import json
 import math
@@ -34,22 +19,10 @@ from resto_bot.rute import (PetaJarak, ambil_pesanan_untuk_disisipkan, baca_pesa
 MODE_YANG_DIKENAL = ['fifo', 'optimal']
 
 
-# =====================================================================
-# BAGIAN 1: Abstraksi navigasi
-# ---------------------------------------------------------------------
-# Dua implementasi dengan "antarmuka" yang sama supaya state machine
-# tidak perlu tahu apakah sedang pakai dummy atau Nav2 sungguhan:
-#   - go_to(x, y, yaw) : mulai jalan ke tujuan
-#   - is_done()        : True kalau sudah selesai bergerak
-#   - succeeded()      : True kalau tiba dengan sukses
-#   - panjang_jalur()  : panjang jalur Nav2 antar dua titik (dummy: None)
-# =====================================================================
+# --- navigasi: dummy (timer) atau Nav2, antarmuka sama (go_to/is_done/succeeded) ---
 
+# navigasi palsu buat tes tanpa Gazebo: dianggap sampai setelah travel_time detik
 class DummyNavigator:
-    """Navigasi palsu untuk tes tanpa Gazebo/Nav2.
-
-    "Sampai tujuan" dianggap terjadi setelah 'travel_time' detik berlalu.
-    """
 
     def __init__(self, node, travel_time):
         self._node = node
@@ -77,36 +50,19 @@ class DummyNavigator:
         return None
 
 
+# navigasi nyata pakai BasicNavigator (Nav2). node BasicNavigator terpisah dan
+# spin sendiri, jadi tidak bentrok dengan executor order_manager.
 class Nav2Navigator:
-    """Navigasi sungguhan memakai nav2_simple_commander BasicNavigator.
-
-    CATATAN POLA EXECUTOR (penting, sering ditanya saat demo):
-    BasicNavigator itu sendiri sebuah rclpy.Node yang terpisah dari
-    order_manager. Supaya tidak ada "spin dua node yang bentrok":
-      - order_manager di-spin oleh executor SENDIRI di main() (satu-satunya
-        node di executor itu).
-      - BasicNavigator TIDAK PERNAH ditambahkan ke executor itu. Ia men-spin
-        node-nya SENDIRI di dalam method-nya (goToPose/isTaskComplete pakai
-        spin_until_future_complete dengan timeout pendek pada node-nya sendiri).
-    Jadi saat tick() memanggil is_done(), yang di-spin sebentar adalah node
-    BasicNavigator, bukan order_manager. Begitu is_done() balik, executor
-    utama lanjut lagi -> subscription /order & timer tetap jalan. Aman, tanpa
-    thread tambahan, dan tidak ada error "node sudah ada di executor lain".
-    """
 
     def __init__(self, node, kitchen, set_initial_pose=True):
-        # Import di dalam __init__ supaya node tetap jalan saat use_nav2=false
-        # walaupun nav2_simple_commander belum terpasang.
+        # import di sini supaya node tetap jalan saat use_nav2=false
         from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
         self._node = node
         self._TaskResult = TaskResult
         self._nav = BasicNavigator()       # Node terpisah; spin-nya diurus sendiri
         self._goal_accepted = True         # status penerimaan goal terakhir
 
-        # setInitialPose: beri tahu AMCL "robot mulai di dapur (0,0 di frame map)".
-        # Tanpa ini AMCL belum tahu posisi robot -> Nav2 tidak akan aktif/akurat.
-        # Kalau order_manager di-restart saat robot TIDAK di dapur, jalankan dengan
-        # set_initial_pose:=false supaya posisi AMCL yang sekarang tidak ditimpa.
+        # kasih tahu AMCL posisi awal robot (di dapur). set_initial_pose:=false saat restart
         if set_initial_pose:
             node.get_logger().info('[NAV2] setInitialPose di kitchen, menunggu Nav2 aktif...')
             self._nav.setInitialPose(
@@ -130,18 +86,15 @@ class Nav2Navigator:
 
     def go_to(self, x, y, yaw):
         self._node.get_logger().info(f'[NAV2] goToPose -> ({x:.2f}, {y:.2f}, yaw={yaw:.2f})')
-        # goToPose() balik True kalau goal diterima server. Kalau ditolak,
-        # tandai supaya state machine langsung menganggapnya gagal.
+        # True kalau goal diterima server; kalau ditolak dianggap gagal
         self._goal_accepted = self._nav.goToPose(self._make_pose(x, y, yaw))
         if not self._goal_accepted:
             self._node.get_logger().warn('[NAV2] goal ditolak oleh server')
 
     def is_done(self):
-        # Goal ditolak -> langsung dianggap selesai (nanti succeeded()=False).
+        # goal ditolak -> langsung dianggap selesai (nanti succeeded()=False)
         if not self._goal_accepted:
             return True
-        # isTaskComplete() men-spin node BasicNavigator sebentar (lihat catatan
-        # pola executor di docstring), jadi tidak bentrok dengan executor utama.
         return self._nav.isTaskComplete()
 
     def succeeded(self):
@@ -149,13 +102,8 @@ class Nav2Navigator:
             return False
         return self._nav.getResult() == self._TaskResult.SUCCEEDED
 
+    # panjang jalur Nav2 a->b (meter), None kalau gagal. cuma dipanggil saat tidak sedang goal
     def panjang_jalur(self, titik_a, titik_b):
-        """Panjang jalur planner Nav2 dari titik_a ke titik_b (meter), None kalau gagal.
-
-        PENTING: hanya dipanggil saat robot TIDAK sedang menjalankan goal
-        (di awal batch atau setelah selesai menyajikan), karena getPath()
-        memakai variabel tugas yang sama dengan goToPose() di BasicNavigator.
-        """
         try:
             awal = self._make_pose(titik_a['x'], titik_a['y'], titik_a['yaw'])
             tujuan = self._make_pose(titik_b['x'], titik_b['y'], titik_b['yaw'])
@@ -175,10 +123,7 @@ class Nav2Navigator:
         return panjang
 
 
-# =====================================================================
-# BAGIAN 2: Node utama
-# =====================================================================
-
+# --- node utama ---
 class OrderManager(Node):
 
     def __init__(self):
@@ -266,9 +211,7 @@ class OrderManager(Node):
             f'order_manager siap | mode={self.mode} use_nav2={self.use_nav2} '
             f'dynamic_insert={self.dynamic_insert} | {len(self.tables)} meja termuat')
 
-    # -----------------------------------------------------------------
-    # BAGIAN 3: Muat YAML koordinat & peta
-    # -----------------------------------------------------------------
+    # --- muat YAML koordinat & peta ---
     def _load_tables(self, path):
         """Baca tables_file. Kalau gagal, kembalikan dapur default + meja kosong."""
         kitchen = {'x': 0.0, 'y': 0.0, 'yaw': 0.0}
@@ -315,9 +258,7 @@ class OrderManager(Node):
             self.get_logger().warn(f'gagal muat peta ({e}), jarak antar meja = garis lurus')
             return None
 
-    # -----------------------------------------------------------------
-    # BAGIAN 4: Terima & parse pesanan
-    # -----------------------------------------------------------------
+    # --- terima & parse pesanan ---
     def _on_order(self, msg):
         """Callback /order. Parse "3,5,1" jadi satu batch list int lalu antre."""
         daftar_meja, daftar_peringatan = baca_pesanan(msg.data)
@@ -346,20 +287,15 @@ class OrderManager(Node):
             hasil.append(pesanan['meja'])
         return hasil
 
-    # -----------------------------------------------------------------
-    # BAGIAN 5: Jarak antar titik & perencanaan urutan (plan)
-    # -----------------------------------------------------------------
+    # --- jarak antar titik & perencanaan urutan ---
     def _posisi(self, nama):
         """Koordinat {x, y, yaw} dari 'dapur' atau nomor meja."""
         if nama == 'dapur':
             return self.kitchen
         return self.tables[nama]
 
+    # jarak a->b (dapur/meja), di-cache. sumber: getPath Nav2 -> BFS peta -> garis lurus
     def jarak(self, a, b):
-        """Jarak jalan dari titik a ke b ('dapur' atau nomor meja), disimpan di cache.
-
-        Urutan sumber: getPath Nav2 -> BFS di peta -> garis lurus.
-        """
         if a == b:
             return 0.0
         if (a, b) in self.cache_jarak:
@@ -386,12 +322,8 @@ class OrderManager(Node):
         self.cache_jarak[(b, a)] = nilai
         return nilai
 
+    # tentukan urutan meja: fifo (apa adanya) atau optimal (total jarak terkecil)
     def plan(self, batch):
-        """Tentukan urutan kunjungan meja dalam satu batch.
-
-        mode 'fifo'    : ikut urutan pesanan apa adanya.
-        mode 'optimal' : coba semua urutan, ambil total jarak dapur -> meja -> dapur terkecil.
-        """
         if self.mode != 'optimal' or len(batch) <= 1:
             return list(batch)
 
@@ -408,9 +340,7 @@ class OrderManager(Node):
             f'{jarak_optimal:.2f} m | hemat {hemat:.2f} m')
         return urutan_optimal
 
-    # -----------------------------------------------------------------
-    # BAGIAN 6: State machine (dipanggil berkala oleh timer)
-    # -----------------------------------------------------------------
+    # --- state machine (dipanggil berkala oleh timer) ---
     def tick(self):
         if self.state == 'IDLE':
             # Ambil pesanan berikutnya kalau ada.
@@ -559,9 +489,7 @@ class OrderManager(Node):
         self.state = new_state
         self._publish_status()
 
-    # -----------------------------------------------------------------
-    # BAGIAN 7: Publish status (JSON) ke /robot_status
-    # -----------------------------------------------------------------
+    # --- publish status (JSON) ke /robot_status ---
     def _publish_status(self):
         sekarang = self._sekarang()
 

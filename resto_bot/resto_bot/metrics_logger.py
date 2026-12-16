@@ -1,36 +1,7 @@
 #!/usr/bin/env python3
-"""metrics_logger.py - catat jarak & waktu per meja dan per batch ke CSV (task #26).
-
-Subscribe:  /robot_status (state machine order_manager), /odom (jarak), /order (t_order).
-
-Keluaran (folder `out_dir`, default ~/resto_metrics):
-
-  <run_name>.csv           SATU BARIS = SATU KUNJUNGAN KE SATU MEJA
-      batch     nomor urut batch (1, 2, 3, ...)
-      mode      fifo | optimal
-      table     nomor meja
-      t_order   detik sejak logger mulai, saat pesanan batch ini masuk (/order)
-      t_arrive  detik sejak logger mulai, saat robot tiba di meja (DELIVERING -> SERVING)
-                KOSONG = meja dilewati (navigasi gagal)
-      distance  meter yang ditempuh dari titik sebelumnya (dapur / meja sebelumnya) ke meja ini
-
-  <run_name>_batches.csv   SATU BARIS = SATU BATCH (ringkasan)
-      batch, mode, route, n_tables, n_served, n_skipped,
-      t_order, t_start, t_done, duration, total_distance
-      (route = urutan kunjungan, mis. "3-5-1"; total_distance termasuk perjalanan pulang
-       ke dapur; duration = t_done - t_start)
-
-Jarak dihitung dengan menjumlahkan perpindahan antar pesan /odom. Waktu memakai jam node
-ini; jalankan dengan use_sim_time:=true supaya mengikuti jam simulasi Gazebo, sehingga data
-tidak bergantung seberapa lambat laptop menjalankan simulasi.
-/robot_status terbit 1 Hz, jadi t_arrive akurat sekitar +-1 detik.
-
-Pemakaian:
-    ros2 run resto_bot metrics_logger --ros-args -p use_sim_time:=true -p run_name:=fifo_run1
-
-Parameter: out_dir (str, '~/resto_metrics'), run_name (str, 'run_<tanggal_jam>').
-Kalau <run_name>.csv sudah ada, nama baru diberi akhiran jam (file lama tidak ditimpa).
-"""
+# metrics_logger: catat jarak & waktu per meja dan per batch ke CSV.
+# baca /robot_status, /odom, /order. pakai use_sim_time:=true biar ikut jam Gazebo.
+# dua file: <run_name>.csv (per kunjungan meja) & <run_name>_batches.csv (ringkasan batch).
 
 import csv
 import json
@@ -54,8 +25,8 @@ BATCH_HEADER = ['batch', 'mode', 'route', 'n_tables', 'n_served', 'n_skipped',
 MAX_ODOM_JUMP = 0.5  # m; lompatan sebesar ini dalam satu pesan dianggap reset odom, diabaikan
 
 
+# logika murni tanpa ROS supaya gampang dites. waktu t dikasih dari pemanggil
 class MetricsCore:
-    """Logika murni (tanpa ROS) supaya mudah diuji. Waktu `t` diberikan oleh pemanggil."""
 
     def __init__(self, visit_writer, batch_writer, log=print):
         self.visit_writer = visit_writer
@@ -105,9 +76,7 @@ class MetricsCore:
 
         if self.active:
             if state == 'DELIVERING':
-                # Jangan buka visit baru untuk meja yang sudah dilayani di batch ini.
-                # (Di akhir rute kadang muncul satu DELIVERING lagi dengan meja terakhir
-                # sebelum RETURNING; tanpa jaga ini meja itu salah dihitung "dilewati".)
+                # jangan buka visit baru untuk meja yang sudah dilayani (biar tidak salah "dilewati")
                 if ((prev != 'DELIVERING' or table != self.visit_table)
                         and table not in self.served_tables):
                     self._close_visit_skipped()
@@ -115,8 +84,7 @@ class MetricsCore:
                     self.visit_open = True
                     self.seg_dist = 0.0
             elif state == 'SERVING' and self.visit_open:
-                # waktu pesan meja ini = waktu tiba - umur pesanan dari order_manager
-                # (penting untuk meja yang disisipkan, karena pesanannya bukan pesanan batch)
+                # waktu pesan meja ini = waktu tiba - umur pesanan (penting buat meja sisipan)
                 t_order_meja = None
                 umur_meja = d.get('umur_meja') or {}
                 if str(self.visit_table) in umur_meja:
@@ -134,13 +102,8 @@ class MetricsCore:
         self.prev_state = state
 
     # ---- internal -------------------------------------------------------
+    # cari waktu /order yang cocok dengan batch (ambil yang terbaru sebelum batch mulai)
     def _match_order_time(self, batch, t_start):
-        """Cari waktu pesanan di /order yang cocok dengan batch ini.
-
-        Dipilih pesanan TERBARU yang cocok dan masuk sebelum batch mulai. Kalau ada pesanan
-        lama yang tidak pernah sampai ke order_manager (hilang), pesanan basi itu tidak
-        akan terpilih. Pesanan yang lebih lama dari yang terpilih dibuang.
-        """
         wanted = set(batch)
         found = None
         for i, (t, tokens) in enumerate(self.pending_orders):
@@ -235,8 +198,8 @@ class MetricsLogger(Node):
 
         self.get_logger().info(f'metrics_logger siap | {self.visit_path} | {self.batch_path}')
 
+    # detik sejak pesan pertama (ikut jam node: sim time kalau diaktifkan)
     def _now(self):
-        """Detik sejak pesan pertama diterima (mengikuti jam node: sim time kalau diaktifkan)."""
         sec = self.get_clock().now().nanoseconds / 1e9
         if self._t0 is None:
             self._t0 = sec
@@ -266,8 +229,8 @@ class MetricsLogger(Node):
         print(f'tersimpan: {self.visit_path} dan {self.batch_path}', flush=True)
 
 
+# tulis satu baris lalu flush, biar data aman walau logger dimatiin paksa
 class _FlushWriter:
-    """Tulis satu baris lalu flush, supaya data aman walau logger dihentikan paksa."""
 
     def __init__(self, writer, fh):
         self._w, self._fh = writer, fh
