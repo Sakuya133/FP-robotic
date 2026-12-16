@@ -1,0 +1,39 @@
+# order_manager mode dummy (optimal) live - 17 Desember 2026
+# ros2 run resto_bot order_manager -p use_nav2:=false -p mode:=optimal (waktu dipercepat 0.3s)
+# Membuktikan: PLAN fifo vs optimal, state machine penuh, parsing tahan banting, exit bersih.
+
+[INFO] [1797448623.593834109] [order_manager]: tables_file dimuat: /home/tsakuya/FP-robotic/install/resto_bot/share/resto_bot/config/tables_dummy.yaml
+[INFO] [1797448623.810502498] [order_manager]: peta untuk hitung jarak dimuat: /home/tsakuya/FP-robotic/install/resto_bot/share/resto_bot/maps/restaurant.yaml
+[INFO] [1797448623.815409726] [order_manager]: order_manager siap | mode=optimal use_nav2=False dynamic_insert=True | 4 meja termuat
+[INFO] [1797448627.035397196] [order_manager]: pesanan diterima -> batch [4, 1, 3, 2] | antrean=[[4, 1, 3, 2]]
+[INFO] [1797448627.248571072] [order_manager]: [PLAN] fifo [4, 1, 3, 2] = 16.79 m | optimal [4, 3, 1, 2] = 14.20 m | hemat 2.59 m
+[INFO] [1797448627.249097529] [order_manager]: IDLE -> LOADING
+[INFO] [1797448627.616239452] [order_manager]: [DUMMY] menuju (-2.00, -2.00) ~0.3s
+[INFO] [1797448627.616928020] [order_manager]: LOADING -> DELIVERING(4)
+[INFO] [1797448628.015690873] [order_manager]: DELIVERING -> SERVING(4)
+[INFO] [1797448628.415542266] [order_manager]: [DUMMY] menuju (-1.50, 2.00) ~0.3s
+[INFO] [1797448628.416210062] [order_manager]: SERVING -> DELIVERING(3)
+[INFO] [1797448628.716026714] [order_manager]: DELIVERING -> SERVING(3)
+[INFO] [1797448629.115448243] [order_manager]: [DUMMY] menuju (1.00, 1.00) ~0.3s
+[INFO] [1797448629.116064248] [order_manager]: SERVING -> DELIVERING(1)
+[INFO] [1797448629.515550817] [order_manager]: DELIVERING -> SERVING(1)
+[INFO] [1797448629.816158478] [order_manager]: [DUMMY] menuju (2.00, -1.00) ~0.3s
+[INFO] [1797448629.816898516] [order_manager]: SERVING -> DELIVERING(2)
+[INFO] [1797448630.215387399] [order_manager]: DELIVERING -> SERVING(2)
+[INFO] [1797448630.515952229] [order_manager]: [DUMMY] menuju (0.00, 0.00) ~0.3s
+[INFO] [1797448630.516734348] [order_manager]: SERVING -> RETURNING
+[INFO] [1797448630.915675057] [order_manager]: RETURNING -> IDLE
+[WARN] [1797448636.565471576] [order_manager]: token pesanan invalid: "--5" (diabaikan)
+[WARN] [1797448636.565996214] [order_manager]: token pesanan invalid: "abc" (diabaikan)
+[INFO] [1797448636.566542963] [order_manager]: pesanan diterima -> batch [3, 2] | antrean=[[3, 2]]
+[INFO] [1797448636.615731498] [order_manager]: [PLAN] fifo [3, 2] = 9.52 m | optimal [3, 2] = 9.52 m | hemat 0.00 m
+[INFO] [1797448636.616433319] [order_manager]: IDLE -> LOADING
+[INFO] [1797448637.015830704] [order_manager]: [DUMMY] menuju (-1.50, 2.00) ~0.3s
+[INFO] [1797448637.016594260] [order_manager]: LOADING -> DELIVERING(3)
+[INFO] [1797448637.316065359] [order_manager]: DELIVERING -> SERVING(3)
+[INFO] [1797448637.715428780] [order_manager]: [DUMMY] menuju (2.00, -1.00) ~0.3s
+[INFO] [1797448637.715889626] [order_manager]: SERVING -> DELIVERING(2)
+[INFO] [1797448638.115403165] [order_manager]: DELIVERING -> SERVING(2)
+[INFO] [1797448638.415869524] [order_manager]: [DUMMY] menuju (0.00, 0.00) ~0.3s
+[INFO] [1797448638.416662728] [order_manager]: SERVING -> RETURNING
+[INFO] [1797448638.815552529] [order_manager]: RETURNING -> IDLE

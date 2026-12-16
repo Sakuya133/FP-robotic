@@ -1,0 +1,14 @@
+# Verifikasi lingkungan - 17 Desember 2026 (mesin uji lokal: Ubuntu 24.04 + ROS 2 Jazzy)
+# ROS_DISTRO=jazzy  TURTLEBOT3_MODEL=burger
+
+## Paket kunci (ros2 pkg prefix):
+navigation2                /opt/ros/jazzy
+nav2_bringup               /opt/ros/jazzy
+nav2_simple_commander      /opt/ros/jazzy
+slam_toolbox               /opt/ros/jazzy
+turtlebot3_gazebo          /opt/ros/jazzy
+turtlebot3_teleop          /opt/ros/jazzy
+ros_gz_sim                 /opt/ros/jazzy
+
+## Python deps:
+yaml, Pillow, matplotlib: OK
