@@ -1,0 +1,51 @@
+Peta: ~/FP-robotic/resto_bot/maps/restaurant.yaml
+seed=42 | 10 batch | kecepatan=0.12 m/s | load=3.0s serve=3.0s
+
+=== Bagian A: FIFO vs optimal (batch dikirim setelah robot IDLE)
+  tersimpan: ~/FP-robotic/docs/progress/2026-12-16/eksperimen/offline_fifo_seed42.csv, ~/FP-robotic/docs/progress/2026-12-16/eksperimen/offline_fifo_seed42_batches.csv
+  tersimpan: ~/FP-robotic/docs/progress/2026-12-16/eksperimen/offline_optimal_seed42.csv, ~/FP-robotic/docs/progress/2026-12-16/eksperimen/offline_optimal_seed42_batches.csv
+
+  batch rute FIFO        jarak   rute optimal     jarak
+  1     2-1-6-3-8        33.0m   2-8-1-3-6        27.4m
+  2     3-6-1            21.8m   6-3-1            18.9m
+  3     2-5-4-1-7        40.1m   2-7-1-5-4        34.2m
+  4     4-2-5            20.4m   4-5-2            19.3m
+  5     1-5-2-7-4        38.3m   2-7-1-5-4        34.2m
+  6     8-5-3            27.7m   8-3-5            27.4m
+  7     3-6-4            15.5m   6-3-4            15.4m
+  8     5-2-7-3          37.6m   5-3-2-7          32.4m
+  9     2-4-1            22.1m   2-1-4            18.7m
+  10    6-5-3-1          20.5m   6-5-3-1          20.5m
+
+  TOTAL jarak FIFO 276.9 m | optimal 248.3 m | hemat 10.4%
+  Cek 20 seed lain (1..20): hemat rata-rata 13.2% (min 5.3%, maks 17.6%)
+
+=== Bagian B: sisip pesanan dinamis (pesanan datang tiap N detik)
+  interval mode    sisip   jarak(m) tunggu rata2(s) tunggu maks(s) selesai(s) disisip pulang
+        30 fifo    false      276.9          1095.7         2107.0     2451.8       0     10
+        30 fifo    true       168.2           618.0         1149.9     1494.8       5      5
+        30 optimal false      248.3           971.0         1868.0     2212.8       0     10
+        30 optimal true       153.2           530.8         1025.0     1369.8       5      5
+        60 fifo    false      276.9           967.0         1837.0     2451.8       0     10
+        60 fifo    true       172.8           501.3          921.2     1536.1       6      5
+        60 optimal false      248.3           842.3         1598.0     2212.8       0     10
+        60 optimal true       153.2           392.3          755.0     1369.8       5      5
+        90 fifo    false      276.9           838.3         1567.0     2451.8       0     10
+        90 fifo    true       190.0           476.3          803.5     1688.3       5      6
+        90 optimal false      248.3           713.6         1328.0     2212.8       0     10
+        90 optimal true       188.0           432.3          792.8     1677.6       5      6
+       120 fifo    false      276.9           709.6         1297.0     2451.8       0     10
+       120 fifo    true       190.0           349.0          533.5     1688.3       5      6
+       120 optimal false      248.3           585.0         1058.0     2212.8       0     10
+       120 optimal true       194.7           338.6          601.7     1736.3       6      6
+       180 fifo    false      276.9           452.2          757.0     2451.8       0     10
+       180 fifo    true       228.3           272.4          460.6     2025.2       5      7
+       180 optimal false      248.3           327.6          541.7     2212.8       0     10
+       180 optimal true       204.3           186.8          326.8     1825.4       6      7
+       240 fifo    false      276.9           194.9          351.7     2451.8       0     10
+       240 fifo    true       261.8           168.7          351.7     2390.5       2      9
+       240 optimal false      248.3           136.8          257.1     2345.6       0     10
+       240 optimal true       248.3           136.8          257.1     2345.6       0     10
+
+  tersimpan: ~/FP-robotic/docs/progress/2026-12-16/eksperimen/dinamis_seed42.csv
+  tersimpan: ~/FP-robotic/docs/progress/2026-12-16/eksperimen/dinamis_seed42.png

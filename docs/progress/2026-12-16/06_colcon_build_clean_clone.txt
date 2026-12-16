@@ -1,0 +1,65 @@
+# colcon build dari clone bersih branch final-polish (2026-12-16 20:45:08)
+$ git clone --branch final-polish <repo> /tmp/fp-robotic-clean-20261216/src/FP-robotic
+$ cd /tmp/fp-robotic-clean-20261216 && colcon build
+copying models/obstacle_box/model.config -> /tmp/fp-robotic-clean-20261216/install/resto_bot/share/resto_bot/models/obstacle_box
+creating /tmp/fp-robotic-clean-20261216/install/resto_bot/share/resto_bot/models/obstacle_zigzag
+copying models/obstacle_zigzag/model.sdf -> /tmp/fp-robotic-clean-20261216/install/resto_bot/share/resto_bot/models/obstacle_zigzag
+copying models/obstacle_zigzag/model.config -> /tmp/fp-robotic-clean-20261216/install/resto_bot/share/resto_bot/models/obstacle_zigzag
+running install_egg_info
+Copying ../../../build/resto_bot/resto_bot.egg-info to /tmp/fp-robotic-clean-20261216/install/resto_bot/lib/python3.12/site-packages/resto_bot-0.1.0-py3.12.egg-info
+running install_scripts
+Installing metrics_logger script to /tmp/fp-robotic-clean-20261216/install/resto_bot/lib/resto_bot
+Installing order_manager script to /tmp/fp-robotic-clean-20261216/install/resto_bot/lib/resto_bot
+Installing pick_points script to /tmp/fp-robotic-clean-20261216/install/resto_bot/lib/resto_bot
+Installing send_batches script to /tmp/fp-robotic-clean-20261216/install/resto_bot/lib/resto_bot
+writing list of installed files to '/tmp/fp-robotic-clean-20261216/build/resto_bot/install.log'
+Finished <<< resto_bot [1.21s]
+
+Summary: 1 package finished [1.32s]
+exit code: 0
+
+$ ros2 pkg executables resto_bot
+resto_bot metrics_logger
+resto_bot order_manager
+resto_bot pick_points
+resto_bot send_batches
+
+$ ros2 launch resto_bot bringup.launch.py --show-args
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/ros2launch/command/launch.py", line 170, in main
+    return print_arguments_of_launch_file(launch_file_path=path)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/ros2launch/api/api.py", line 123, in print_arguments_of_launch_file
+    launch_description = get_launch_description_from_any_launch_file(launch_file_path)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/launch/launch_description_sources/any_launch_file_utilities.py", line 61, in get_launch_description_from_any_launch_file
+    raise InvalidLaunchFileError(extension, likely_errors=exceptions)
+launch.invalid_launch_file_error.InvalidLaunchFileError: Caught multiple exceptions when trying to load file of format [py]:
+ - PackageNotFoundError: "package 'nav2_bringup' not found, searching: ['/tmp/fp-robotic-clean-20261216/install/resto_bot', '/opt/ros/jazzy']"
+ - InvalidFrontendLaunchFileError: The launch file may have a syntax error, or its format is unknown
+exit code: 1
+
+$ ros2 launch resto_bot restaurant_world.launch.py --show-args
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/launch/launch_description_sources/any_launch_file_utilities.py", line 61, in get_launch_description_from_any_launch_file
+    raise InvalidLaunchFileError(extension, likely_errors=exceptions)
+launch.invalid_launch_file_error.InvalidLaunchFileError: Caught multiple exceptions when trying to load file of format [py]:
+ - PackageNotFoundError: "package 'turtlebot3_gazebo' not found, searching: ['/tmp/fp-robotic-clean-20261216/install/resto_bot', '/opt/ros/jazzy']"
+ - InvalidFrontendLaunchFileError: The launch file may have a syntax error, or its format is unknown
+
+$ cd src/FP-robotic/resto_bot && python3 -m pytest -q test/
+................                                                         [100%]
+16 passed in 2.52s
+
+# dummy run dari paket yang sudah di-install (ros2 run):
+[1]+  Exit 124                timeout -s INT 15 ros2 run resto_bot order_manager --ros-args -p tables_file:=/tmp/fp-robotic-clean-20261216/install/resto_bot/share/resto_bot/config/tables.yaml -p mode:=optimal -p travel_time:=0.3 -p load_time:=0.3 -p serve_time:=0.3 > /tmp/om_inst.log 2>&1
+[INFO] [1797428718.145594987] [order_manager]: peta untuk hitung jarak dimuat: /tmp/fp-robotic-clean-20261216/install/resto_bot/share/resto_bot/maps/restaurant.yaml
+[INFO] [1797428718.147997847] [order_manager]: order_manager siap | mode=optimal use_nav2=False dynamic_insert=True | 8 meja termuat
+[INFO] [1797428724.967286069] [order_manager]: [PLAN] fifo [2, 1, 6, 3, 8] = 33.03 m | optimal [2, 8, 1, 3, 6] = 27.43 m | hemat 5.60 m
+[INFO] [1797428729.648215844] [order_manager]: RETURNING -> IDLE
+
+# CATATAN: --show-args gagal di mesin ini karena nav2_bringup dan turtlebot3_gazebo BELUM terpasang
+# (bukan error kode). Sebagai gantinya launch file dimuat dengan path palsu untuk paket yang hilang:
+bringup.launch.py OK | 20 entitas | world, map, params_file, tables_file, mode=fifo, use_sim_time=true, rviz=true, headless=false, order_delay=10.0, dynamic_insert=true, jarak_nav2=true, lambda_umur=0.5, set_initial_pose=true
+restaurant_world.launch.py OK | 13 entitas | world, use_sim_time=true, x_pose=1.80, y_pose=-2.40, yaw_pose=3.14159, headless=false
+mapping.launch.py OK | 6 entitas | headless=false, rviz=true, slam_params_file

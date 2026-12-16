@@ -1,13 +1,15 @@
 # =====================================================================
 # nav2_params.yaml  -  Parameter Nav2 untuk resto_bot (robot pelayan)
 # =====================================================================
-# Basis: turtlebot3_navigation2/param/burger.yaml (ROS 2 Jazzy), disalin
-# apa adanya lalu DISESUAIKAN seperlunya:
+# Basis: turtlebot3_navigation2/param/burger.yaml (ROS 2 Jazzy), lalu
+# DISESUAIKAN untuk robot kita dan lorong restoran yang sempit:
 #   - Ditambah "use_sim_time: true" di tiap node relevan (kita pakai Gazebo).
-#   - Ditambah komentar singkat di parameter yang nanti akan di-tuning.
-# Nilai masih DEFAULT bawaan burger (belum di-tuning) -> aman untuk tes awal.
+#   - Footprint persegi waffle, kecepatan maks 0.15 m/s, inflation 0.30 m.
+#   - Keepout filter (dapur & belakang bar) di global costmap.
+#   - Zona Collision Monitor disesuaikan dengan ukuran badan waffle.
 #
-# Robot: TurtleBot3 Burger (diferensial, footprint bundar ~0.105 m).
+# Robot: resto_waffle = TurtleBot3 Waffle (diferensial, footprint persegi
+#        0.31 m x 0.34 m; dari base_link: depan 0.095, belakang 0.215, samping 0.17).
 # Controller: DWB (dwb_core::DWBLocalPlanner). Planner: NavFn (A*/Dijkstra).
 # =====================================================================
 
@@ -248,7 +250,8 @@ global_costmap:
              [-0.215, 0.17]]"
       resolution: 0.05
       track_unknown_space: true
-      plugins: ["static_layer", "obstacle_layer", "voxel_layer", "inflation_layer", "keepout_filter"]
+      plugins: ["static_layer", "obstacle_layer", "voxel_layer", "inflation_layer"]
+      # keepout_filter cukup didaftarkan di "filters" (bukan di "plugins" juga)
       filters: ["keepout_filter"]
       keepout_filter:
         plugin: "nav2_costmap_2d::KeepoutFilter"
@@ -378,9 +381,19 @@ collision_monitor:
     enable_stamped_cmd_vel: true
     use_realtime_priority: false
     polygons: ["PolygonStop", "PolygonSlow", "FootprintApproach"]
+    # Ukuran zona dihitung dari badan waffle (dari base_footprint):
+    #   badan    : depan 0.095, belakang 0.215, samping 0.17 m
+    #   STOP     : badan + 6.5 cm di depan, + 2 cm di samping, + 1.5 cm di belakang.
+    #              Pada kecepatan maks 0.15 m/s robot maju ~1.5 cm per siklus (0.1 s),
+    #              jadi 6.5 cm cukup untuk berhenti sebelum menabrak.
+    #   SLOWDOWN : badan + 20 cm di depan, + 6 cm di samping, + 3.5 cm di belakang.
+    #              Lebar 0.46 m masih muat di lorong 0.90 m (sisa 22 cm tiap sisi),
+    #              jadi robot tidak melambat terus di lorong, hanya saat ada halangan dekat.
+    #   (Sebelumnya stop = lingkaran 0.1 m dan slowdown = kotak 0.2 m: LEBIH KECIL dari
+    #    badan robot, jadi praktis tidak pernah aktif.)
     PolygonStop:
-      type: "circle"
-      radius: 0.1
+      type: "polygon"
+      points: "[[0.16, 0.19], [0.16, -0.19], [-0.23, -0.19], [-0.23, 0.19]]"
       action_type: "stop"
       min_points: 4
       visualize: true
@@ -388,13 +401,14 @@ collision_monitor:
       enabled: true
     PolygonSlow:
       type: "polygon"
-      points: "[[0.1, 0.1], [0.1, -0.1], [-0.1, -0.1], [-0.1, 0.1]]"
+      points: "[[0.30, 0.23], [0.30, -0.23], [-0.25, -0.23], [-0.25, 0.23]]"
       action_type: "slowdown"
       min_points: 4
       slowdown_ratio: 0.3
       visualize: true
       polygon_pub_topic: "polygon_slowdown"
       enabled: true
+    # PolygonLimit tidak dipakai (tidak ada di daftar "polygons" di atas)
     PolygonLimit:
       type: "polygon"
       points: "[[0.1, 0.1], [0.1, -0.1], [-0.1, -0.1], [-0.1, 0.1]]"

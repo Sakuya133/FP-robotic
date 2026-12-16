@@ -1,0 +1,16 @@
+
+Batch dianalisis: 10  (1..10)
+
+Metrik                                FIFO     Optimal     Hemat
+Jarak total (m)                     276.94      248.26     10.4%
+Durasi total (s)                   2451.81     2212.84      9.7%
+Waktu tunggu rata-rata (s)          113.44      111.32      1.9%
+Jarak rata-rata / batch (m)          27.69       24.83     10.4%
+Durasi rata-rata / batch (s)        245.18      221.28      9.7%
+Meja dilewati                            0           0         -
+
+Tersimpan:
+  docs/progress/2026-12-16/eksperimen/offline_seed42_per_batch.csv
+  docs/progress/2026-12-16/eksperimen/offline_seed42_summary.csv
+  docs/progress/2026-12-16/eksperimen/offline_seed42_batches.png
+  docs/progress/2026-12-16/eksperimen/offline_seed42_summary.png
