@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-# node order_manager: terima pesanan /order, antre, jalankan state machine, navigasi.
-# fitur: mode optimal (urutan terpendek) + sisip pesanan dinamis.
+# node order_manager
 
 import json
 import math
@@ -19,18 +18,16 @@ from resto_bot.rute import (PetaJarak, ambil_pesanan_untuk_disisipkan, baca_pesa
 MODE_YANG_DIKENAL = ['fifo', 'optimal']
 
 
-# --- navigasi: dummy (timer) atau Nav2, antarmuka sama (go_to/is_done/succeeded) ---
-
-# navigasi palsu buat tes tanpa Gazebo: dianggap sampai setelah travel_time detik
+# navigasi dummy
 class DummyNavigator:
 
     def __init__(self, node, travel_time):
         self._node = node
         self._travel_time = travel_time
-        self._start = None  # waktu mulai perjalanan (detik)
+        self._start = None
 
     def go_to(self, x, y, yaw):
-        # Catat waktu mulai; tujuan dianggap tercapai setelah travel_time.
+        # mulai jalan
         self._start = self._node.get_clock().now().nanoseconds / 1e9
         self._node.get_logger().info(
             f'[DUMMY] menuju ({x:.2f}, {y:.2f}) ~{self._travel_time:.1f}s')
@@ -42,38 +39,37 @@ class DummyNavigator:
         return (now - self._start) >= self._travel_time
 
     def succeeded(self):
-        # Dummy selalu sukses.
+        # selalu sukses
         return True
 
     def panjang_jalur(self, titik_a, titik_b):
-        # Dummy tidak punya planner -> jarak dihitung dari peta.
+        # tak ada planner
         return None
 
 
-# navigasi nyata pakai BasicNavigator (Nav2). node BasicNavigator terpisah dan
-# spin sendiri, jadi tidak bentrok dengan executor order_manager.
+# navigasi Nav2
 class Nav2Navigator:
 
     def __init__(self, node, kitchen, set_initial_pose=True):
-        # import di sini supaya node tetap jalan saat use_nav2=false
+        # import lokal
         from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
         self._node = node
         self._TaskResult = TaskResult
-        self._nav = BasicNavigator()       # Node terpisah; spin-nya diurus sendiri
-        self._goal_accepted = True         # status penerimaan goal terakhir
+        self._nav = BasicNavigator()       # node terpisah
+        self._goal_accepted = True
 
-        # kasih tahu AMCL posisi awal robot (di dapur). set_initial_pose:=false saat restart
+        # set posisi awal
         if set_initial_pose:
             node.get_logger().info('[NAV2] setInitialPose di kitchen, menunggu Nav2 aktif...')
             self._nav.setInitialPose(
                 self._make_pose(kitchen['x'], kitchen['y'], kitchen['yaw']))
         else:
             node.get_logger().info('[NAV2] set_initial_pose=false, pakai posisi AMCL sekarang')
-        self._nav.waitUntilNav2Active()    # blok sampai lifecycle Nav2 siap
+        self._nav.waitUntilNav2Active()    # tunggu Nav2 siap
         node.get_logger().info('[NAV2] Nav2 aktif, siap menerima goal')
 
     def _make_pose(self, x, y, yaw):
-        # Bangun PoseStamped di frame "map". yaw -> quaternion (z,w).
+        # bikin pose
         from geometry_msgs.msg import PoseStamped
         pose = PoseStamped()
         pose.header.frame_id = 'map'
@@ -86,13 +82,13 @@ class Nav2Navigator:
 
     def go_to(self, x, y, yaw):
         self._node.get_logger().info(f'[NAV2] goToPose -> ({x:.2f}, {y:.2f}, yaw={yaw:.2f})')
-        # True kalau goal diterima server; kalau ditolak dianggap gagal
+        # kirim goal
         self._goal_accepted = self._nav.goToPose(self._make_pose(x, y, yaw))
         if not self._goal_accepted:
             self._node.get_logger().warn('[NAV2] goal ditolak oleh server')
 
     def is_done(self):
-        # goal ditolak -> langsung dianggap selesai (nanti succeeded()=False)
+        # goal ditolak = selesai
         if not self._goal_accepted:
             return True
         return self._nav.isTaskComplete()
@@ -102,19 +98,19 @@ class Nav2Navigator:
             return False
         return self._nav.getResult() == self._TaskResult.SUCCEEDED
 
-    # panjang jalur Nav2 a->b (meter), None kalau gagal. cuma dipanggil saat tidak sedang goal
+    # panjang jalur Nav2
     def panjang_jalur(self, titik_a, titik_b):
         try:
             awal = self._make_pose(titik_a['x'], titik_a['y'], titik_a['yaw'])
             tujuan = self._make_pose(titik_b['x'], titik_b['y'], titik_b['yaw'])
             jalur = self._nav.getPath(awal, tujuan, use_start=True)
-        except Exception as e:  # planner error -> pakai jarak dari peta
+        except Exception as e:  # planner error
             self._node.get_logger().warn(f'[NAV2] getPath gagal: {e}')
             return None
         if jalur is None or len(jalur.poses) < 2:
             return None
 
-        # jumlahkan jarak antar pose yang berurutan di jalur
+        # jumlah jarak antar pose
         panjang = 0.0
         for i in range(1, len(jalur.poses)):
             p1 = jalur.poses[i - 1].pose.position
@@ -123,31 +119,30 @@ class Nav2Navigator:
         return panjang
 
 
-# --- node utama ---
+# node utama
 class OrderManager(Node):
 
     def __init__(self):
         super().__init__('order_manager')
 
-        # --- Parameter (bisa di-override lewat launch / CLI) ---
-        self.declare_parameter('tables_file', '')      # path YAML koordinat
+        # parameter
+        self.declare_parameter('tables_file', '')      # path YAML
         self.declare_parameter('mode', 'fifo')         # fifo | optimal
-        self.declare_parameter('load_time', 3.0)       # lama menunggu di dapur
-        self.declare_parameter('serve_time', 3.0)      # lama menyajikan di meja
-        self.declare_parameter('use_nav2', False)      # pakai Nav2 atau dummy
-        self.declare_parameter('travel_time', 3.0)     # durasi perjalanan dummy
-        # parameter baru
-        self.declare_parameter('set_initial_pose', True)  # false saat restart di luar dapur
-        self.declare_parameter('map_file', '')            # peta untuk hitung jarak (BFS)
-        self.declare_parameter('keepout_file', '')        # keepout mask (ikut jadi halangan)
-        self.declare_parameter('jarak_nav2', True)        # pakai getPath Nav2 untuk jarak
-        self.declare_parameter('dynamic_insert', True)    # sisip pesanan baru ke rute berjalan
-        self.declare_parameter('lambda_umur', 0.5)        # bobot umur pesanan (meter per detik)
-        self.declare_parameter('batas_umur', 120.0)       # detik; lebih tua -> wajib didahulukan
-        self.declare_parameter('kecepatan_robot', 0.12)   # m/s, perkiraan untuk hitung umur
-        self.declare_parameter('max_meja', 6)             # kapasitas nampan: maks meja per jalan
-        self.declare_parameter('jumlah_retry', 1)         # coba ulang navigasi yang gagal
-        self.declare_parameter('jeda_coba_pulang', 10.0)  # detik antar percobaan pulang
+        self.declare_parameter('load_time', 3.0)       # muat
+        self.declare_parameter('serve_time', 3.0)      # saji
+        self.declare_parameter('use_nav2', False)      # nav2 / dummy
+        self.declare_parameter('travel_time', 3.0)     # perjalanan dummy
+        self.declare_parameter('set_initial_pose', True)  # posisi awal
+        self.declare_parameter('map_file', '')            # peta jarak
+        self.declare_parameter('keepout_file', '')        # keepout
+        self.declare_parameter('jarak_nav2', True)        # jarak via nav2
+        self.declare_parameter('dynamic_insert', True)    # sisip dinamis
+        self.declare_parameter('lambda_umur', 0.5)        # bobot umur
+        self.declare_parameter('batas_umur', 120.0)       # batas umur
+        self.declare_parameter('kecepatan_robot', 0.12)   # kecepatan
+        self.declare_parameter('max_meja', 6)             # kapasitas nampan
+        self.declare_parameter('jumlah_retry', 1)         # retry
+        self.declare_parameter('jeda_coba_pulang', 10.0)  # jeda pulang
 
         self.tables_file = self.get_parameter('tables_file').value
         self.mode = self.get_parameter('mode').value
@@ -167,53 +162,52 @@ class OrderManager(Node):
         self.jumlah_retry = int(self.get_parameter('jumlah_retry').value)
         self.jeda_coba_pulang = float(self.get_parameter('jeda_coba_pulang').value)
 
-        # --- Cek mode: yang tidak dikenal -> error jelas, lalu pakai fifo ---
+        # cek mode
         if self.mode not in MODE_YANG_DIKENAL:
             self.get_logger().error(
                 f'mode "{self.mode}" tidak dikenal (pilihan: fifo | optimal). '
                 'PAKAI MODE fifo.')
             self.mode = 'fifo'
 
-        # --- Muat koordinat dapur + meja dari YAML ---
+        # muat koordinat
         self.kitchen, self.tables = self._load_tables(self.tables_file)
 
-        # --- Antrean pesanan & variabel state machine ---
-        self.queue = deque()        # antrean pesanan: {'meja': [..], 'waktu': t_pesan}
+        # state machine
+        self.queue = deque()        # antrean
         self.state = 'IDLE'
-        self.current_batch = None   # batch yang sedang diproses
-        self.route = []             # urutan meja untuk batch ini (bisa bertambah saat sisip)
-        self.route_index = 0        # posisi di route
-        self.current_table = None   # meja yang sedang dilayani
-        self.wait_start = None      # penanda waktu mulai (LOADING/SERVING/GAGAL_PULANG)
-        self.percobaan = 0          # sudah berapa kali retry ke tujuan sekarang
-        self.waktu_meja = {}        # meja di rute yang belum dilayani -> waktu pesan
-        self.inserted = []          # meja yang disisipkan ke batch ini
+        self.current_batch = None   # batch aktif
+        self.route = []             # rute
+        self.route_index = 0        # indeks rute
+        self.current_table = None   # meja aktif
+        self.wait_start = None      # waktu mulai
+        self.percobaan = 0          # jumlah retry
+        self.waktu_meja = {}        # waktu pesan meja
+        self.inserted = []          # meja sisipan
 
-        # --- Peta untuk menghitung jarak antar meja (mode optimal) ---
+        # peta jarak
         self.cache_jarak = {}
         self.peta = self._load_peta()
 
-        # --- Navigator sesuai parameter ---
+        # navigator
         if self.use_nav2:
             self.nav = Nav2Navigator(self, self.kitchen, self.set_initial_pose)
         else:
             self.nav = DummyNavigator(self, self.travel_time)
 
-        # --- Subscriber & publisher ---
+        # sub & pub
         self.create_subscription(String, '/order', self._on_order, 10)
         self.status_pub = self.create_publisher(String, '/robot_status', 10)
 
-        # --- Timer: tick() cepat untuk state machine, 1 Hz untuk status rutin ---
+        # timer
         self.create_timer(0.1, self.tick)              # 10 Hz
-        self.create_timer(1.0, self._publish_status)   # 1 Hz rutin
+        self.create_timer(1.0, self._publish_status)   # 1 Hz
 
         self.get_logger().info(
             f'order_manager siap | mode={self.mode} use_nav2={self.use_nav2} '
             f'dynamic_insert={self.dynamic_insert} | {len(self.tables)} meja termuat')
 
-    # --- muat YAML koordinat & peta ---
+    # muat tables
     def _load_tables(self, path):
-        """Baca tables_file. Kalau gagal, kembalikan dapur default + meja kosong."""
         kitchen = {'x': 0.0, 'y': 0.0, 'yaw': 0.0}
         tables = {}
         if not path:
@@ -222,19 +216,19 @@ class OrderManager(Node):
         try:
             kitchen, tables = baca_tables(path)
             self.get_logger().info(f'tables_file dimuat: {path}')
-        except Exception as e:  # file tidak ada / format salah -> jangan crash
+        except Exception as e:  # jangan crash
             self.get_logger().error(f'gagal baca tables_file ({path}): {e}')
         return kitchen, tables
 
+    # muat peta
     def _load_peta(self):
-        """Muat peta untuk hitung jarak BFS. Gagal -> None (pakai jarak lurus)."""
-        # hanya perlu peta kalau mode optimal atau sisip pesanan aktif
+        # cuma perlu kalau optimal / sisip
         if self.mode != 'optimal' and not self.dynamic_insert:
             return None
 
         path_peta = self.map_file
         path_keepout = self.keepout_file
-        # map_file kosong -> coba peta restoran bawaan package
+        # peta bawaan
         if not path_peta:
             try:
                 from ament_index_python.packages import get_package_share_directory
@@ -254,18 +248,17 @@ class OrderManager(Node):
             peta = PetaJarak(path_peta, path_keepout)
             self.get_logger().info(f'peta untuk hitung jarak dimuat: {path_peta}')
             return peta
-        except Exception as e:  # Pillow belum terpasang / file rusak -> jangan crash
+        except Exception as e:  # jangan crash
             self.get_logger().warn(f'gagal muat peta ({e}), jarak antar meja = garis lurus')
             return None
 
-    # --- terima & parse pesanan ---
+    # terima pesanan
     def _on_order(self, msg):
-        """Callback /order. Parse "3,5,1" jadi satu batch list int lalu antre."""
         daftar_meja, daftar_peringatan = baca_pesanan(msg.data)
         for peringatan in daftar_peringatan:
             self.get_logger().warn(peringatan)
 
-        # buang meja yang tidak ada di tables.yaml
+        # buang meja tak dikenal
         batch = []
         for meja in daftar_meja:
             if meja not in self.tables:
@@ -280,21 +273,20 @@ class OrderManager(Node):
         self.queue.append({'meja': batch, 'waktu': self._sekarang()})
         self.get_logger().info(f'pesanan diterima -> batch {batch} | antrean={self._isi_antrean()}')
 
+    # isi antrean
     def _isi_antrean(self):
-        """Isi antrean sebagai list of list (untuk log & status)."""
         hasil = []
         for pesanan in self.queue:
             hasil.append(pesanan['meja'])
         return hasil
 
-    # --- jarak antar titik & perencanaan urutan ---
+    # posisi
     def _posisi(self, nama):
-        """Koordinat {x, y, yaw} dari 'dapur' atau nomor meja."""
         if nama == 'dapur':
             return self.kitchen
         return self.tables[nama]
 
-    # jarak a->b (dapur/meja), di-cache. sumber: getPath Nav2 -> BFS peta -> garis lurus
+    # jarak a->b
     def jarak(self, a, b):
         if a == b:
             return 0.0
@@ -305,11 +297,11 @@ class OrderManager(Node):
         titik_b = self._posisi(b)
         nilai = None
 
-        # 1. panjang jalur dari planner Nav2
+        # 1. nav2
         if self.use_nav2 and self.jarak_nav2:
             nilai = self.nav.panjang_jalur(titik_a, titik_b)
 
-        # 2. jarak BFS di peta occupancy
+        # 2. BFS peta
         if nilai is None and self.peta is not None:
             nilai = self.peta.jarak((titik_a['x'], titik_a['y']), (titik_b['x'], titik_b['y']))
 
@@ -317,17 +309,17 @@ class OrderManager(Node):
         if nilai is None:
             nilai = jarak_lurus((titik_a['x'], titik_a['y']), (titik_b['x'], titik_b['y']))
 
-        # anggap jarak a->b sama dengan b->a
+        # simetris
         self.cache_jarak[(a, b)] = nilai
         self.cache_jarak[(b, a)] = nilai
         return nilai
 
-    # tentukan urutan meja: fifo (apa adanya) atau optimal (total jarak terkecil)
+    # tentukan urutan
     def plan(self, batch):
         if self.mode != 'optimal' or len(batch) <= 1:
             return list(batch)
 
-        # batch terlalu besar untuk brute force (8! = 40320 sudah mulai lambat)
+        # batch kebesaran
         if len(batch) > 8:
             self.get_logger().warn(f'batch {len(batch)} meja terlalu besar, pakai urutan fifo')
             return list(batch)
@@ -340,10 +332,10 @@ class OrderManager(Node):
             f'{jarak_optimal:.2f} m | hemat {hemat:.2f} m')
         return urutan_optimal
 
-    # --- state machine (dipanggil berkala oleh timer) ---
+    # state machine
     def tick(self):
         if self.state == 'IDLE':
-            # Ambil pesanan berikutnya kalau ada.
+            # ambil pesanan
             if self.queue:
                 pesanan = self.queue.popleft()
                 self.current_batch = pesanan['meja']
@@ -357,18 +349,18 @@ class OrderManager(Node):
                 self._change_state('LOADING')
 
         elif self.state == 'LOADING':
-            # Tunggu makanan dimuat di dapur.
+            # tunggu muat
             if self._wait_done(self.load_time):
                 self._go_to_next_table()
 
         elif self.state == 'DELIVERING':
-            # Tunggu robot sampai di meja tujuan.
+            # tunggu sampai meja
             if self.nav.is_done():
                 if self.nav.succeeded():
                     self._start_wait()
                     self._change_state('SERVING')
                 elif self.percobaan < self.jumlah_retry:
-                    # gagal -> coba sekali lagi ke meja yang sama
+                    # retry
                     self.percobaan += 1
                     self.get_logger().warn(
                         f'navigasi ke meja {self.current_table} gagal, '
@@ -376,14 +368,14 @@ class OrderManager(Node):
                     coord = self.tables[self.current_table]
                     self.nav.go_to(coord['x'], coord['y'], coord['yaw'])
                 else:
-                    # masih gagal setelah retry -> lewati meja ini
+                    # skip meja
                     self.get_logger().warn(
                         f'navigasi ke meja {self.current_table} gagal setelah retry, skip')
                     self.waktu_meja.pop(self.current_table, None)
                     self._advance_route()
 
         elif self.state == 'SERVING':
-            # Tunggu robot selesai menyajikan.
+            # tunggu saji
             if self._wait_done(self.serve_time):
                 self.waktu_meja.pop(self.current_table, None)
                 if self.dynamic_insert:
@@ -391,7 +383,7 @@ class OrderManager(Node):
                 self._advance_route()
 
         elif self.state == 'RETURNING':
-            # Tunggu robot sampai kembali di dapur -> siap batch berikutnya.
+            # tunggu sampai dapur
             if self.nav.is_done():
                 if self.nav.succeeded():
                     self.current_batch = None
@@ -400,13 +392,13 @@ class OrderManager(Node):
                     self.inserted = []
                     self._change_state('IDLE')
                 elif self.percobaan < self.jumlah_retry:
-                    # gagal pulang -> coba sekali lagi
+                    # retry pulang
                     self.percobaan += 1
                     self.get_logger().warn(
                         f'gagal pulang ke dapur, coba lagi ({self.percobaan}/{self.jumlah_retry})')
                     self.nav.go_to(self.kitchen['x'], self.kitchen['y'], self.kitchen['yaw'])
                 else:
-                    # tetap gagal -> JANGAN mulai batch berikutnya sebelum sampai dapur
+                    # tahan batch
                     self.get_logger().error(
                         f'GAGAL PULANG ke dapur setelah retry. Batch berikutnya ditahan; '
                         f'coba lagi dalam {self.jeda_coba_pulang:.0f} detik.')
@@ -414,38 +406,36 @@ class OrderManager(Node):
                     self._change_state('GAGAL_PULANG')
 
         elif self.state == 'GAGAL_PULANG':
-            # Tunggu sebentar (mis. halangan disingkirkan), lalu coba pulang lagi.
+            # tunggu lalu coba lagi
             if self._wait_done(self.jeda_coba_pulang):
                 self._pulang_ke_dapur()
 
-    # --- Helper state machine ---
-
+    # lanjut meja / pulang
     def _advance_route(self):
-        """Lanjut ke meja berikutnya di batch, atau pulang kalau sudah habis."""
         self.route_index += 1
         if self.route_index < len(self.route):
             self._go_to_next_table()
         else:
-            # Semua meja di batch selesai -> kembali ke dapur.
+            # rute habis, pulang
             self.current_table = None
             self._pulang_ke_dapur()
 
+    # jalan ke meja
     def _go_to_next_table(self):
-        """Mulai jalan ke meja pada posisi route_index saat ini."""
         self.current_table = self.route[self.route_index]
         self.percobaan = 0
         coord = self.tables[self.current_table]
         self.nav.go_to(coord['x'], coord['y'], coord['yaw'])
         self._change_state('DELIVERING')
 
+    # pulang ke dapur
     def _pulang_ke_dapur(self):
-        """Mulai jalan pulang ke dapur."""
         self.percobaan = 0
         self.nav.go_to(self.kitchen['x'], self.kitchen['y'], self.kitchen['yaw'])
         self._change_state('RETURNING')
 
+    # sisip pesanan baru
     def _sisipkan_pesanan_baru(self):
-        """Gabungkan pesanan baru di antrean ke sisa rute yang sedang berjalan."""
         if not self.queue:
             return
 
@@ -456,13 +446,13 @@ class OrderManager(Node):
         if not meja_baru:
             return
 
-        # umur pesanan tiap meja yang belum dilayani (detik sejak pesanan masuk)
+        # umur pesanan
         sekarang = self._sekarang()
         umur_meja = {}
         for meja in sisa_rute + meja_baru:
             umur_meja[meja] = sekarang - self.waktu_meja[meja]
 
-        # hitung ulang urutan dari posisi robot sekarang (meja yang baru dilayani)
+        # hitung ulang urutan
         urutan_baru = susun_ulang_rute(
             sisa_rute, meja_baru, self.current_table, self.mode, self.jarak, umur_meja,
             self.lambda_umur, self.kecepatan_robot, self.serve_time, self.batas_umur)
@@ -482,23 +472,23 @@ class OrderManager(Node):
     def _wait_done(self, duration):
         return (self._sekarang() - self.wait_start) >= duration
 
+    # ganti state
     def _change_state(self, new_state):
-        """Pindah state + log + publish status (dipanggil setiap ganti state)."""
         self.get_logger().info(f'{self.state} -> {new_state}'
                                + (f'({self.current_table})' if self.current_table else ''))
         self.state = new_state
         self._publish_status()
 
-    # --- publish status (JSON) ke /robot_status ---
+    # publish status
     def _publish_status(self):
         sekarang = self._sekarang()
 
-        # umur pesanan meja yang belum dilayani di rute ini
+        # umur per meja
         umur_meja = {}
         for meja in self.waktu_meja:
             umur_meja[str(meja)] = round(sekarang - self.waktu_meja[meja], 1)
 
-        # umur pesanan tertua (di rute atau masih di antrean)
+        # umur tertua
         umur_tertua = 0.0
         for meja in self.waktu_meja:
             umur_tertua = max(umur_tertua, sekarang - self.waktu_meja[meja])
@@ -524,15 +514,15 @@ class OrderManager(Node):
 def main(args=None):
     rclpy.init(args=args)
     node = None
-    # Executor sendiri, supaya executor global bebas dipakai BasicNavigator
+    # executor sendiri
     executor = SingleThreadedExecutor()
     try:
-        # node dibuat di dalam try: Ctrl+C saat menunggu Nav2 aktif juga keluar bersih
+        # bikin node
         node = OrderManager()
         executor.add_node(node)
         executor.spin()
     except (KeyboardInterrupt, ExternalShutdownException):
-        # Ctrl+C -> keluar bersih tanpa traceback
+        # Ctrl+C
         pass
     finally:
         executor.shutdown()
