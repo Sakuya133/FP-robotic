@@ -25,12 +25,12 @@ Proyek Akhir (Final Project) Mata Kuliah Robotika — Teknik Informatika, Instit
 
 | Nama | NRP | Peran |
 | :--- | :--- | :--- |
-| Maleka Ghaniya | 5025241189 | - |
-| Jorell Ramos Sinaga | 5025241202 | - |
-| Denzel Daniels | 5025241228 | - |
-| Ida Bagus Gde Dimas Sutha Maha | 5025241218 | - |
-| Mayandra Suhaira Frisiandi | 5025241240 | - |
-| M. Haziq Ridwan Parsa | 5025251053 | - |
+| Maleka Ghaniya | 5025241189 | Denah ukuran (`denah_ukuran.png`), world Gazebo `restaurant.sdf`, robot `resto_waffle`, `restaurant_world.launch.py`, halangan demo (`obstacle_box`, `obstacle_zigzag`), & laporan README |
+| Jorell Ramos Sinaga | 5025241202 | Integrasi `bringup.launch.py`, `send_batches.py`, `metrics_logger.py`, `analyze_experiment.py`, & perbaikan executor `BasicNavigator` |
+| Denzel Daniels | 5025241228 | Dekorasi visual world Gazebo `restaurant.sdf`, penulisan awal `README.md`, & dukungan materi demo/slide |
+| Ida Bagus Gde Dimas Sutha Maha | 5025241218 | `order_manager.py`, `rute.py` (mode optimal, sisip dinamis, pytest), `SpeedFilter`, `experiment_offline.py`, `pick_points.py`, & dokumentasi teknis |
+| Mayandra Suhaira Frisiandi | 5025241240 | Konfigurasi & tuning Nav2 lorong sempit (`nav2_params.yaml`) serta `KeepoutFilter` dapur & bar (`create_keepout.py`, `keepout_mask`) |
+| M. Haziq Ridwan Parsa | 5025251053 | Pemetaan SLAM Toolbox (`mapping.launch.py`, `maps/restaurant.*`) & pencatatan koordinat meja (`config/tables.yaml`) |
 
 ---
 
@@ -360,6 +360,140 @@ Tampilan ringkas (filter `Debug` aktif, tanpa stack Nav2) yang memperlihatkan ko
 Tampilan lengkap saat seluruh stack `bringup.launch.py` aktif, memperlihatkan *action* Nav2 (`/navigate_to_pose`, `/navigate_through_poses`, `/follow_waypoints`), `/initialpose`, `/rviz2`, server filter (`/keepout_mask_server`, `/speed_mask_server`, `*_costmap_filter_info_server`, `/lifecycle_manager_keepout`), beserta topic sistem (`/clock`, `/bond`, `/rosout`).
 
 ![rqt_graph Sistem Penuh Bringup Nav2](docs/screenshot/rqt_graph_full_nav2.jpg)
+## Laporan Proyek Akhir
+
+> Versi cetak terpisah juga tersedia di [`docs/LAPORAN.md`](docs/LAPORAN.md).
+
+### Abstrak
+
+**RestoBot** adalah sistem simulasi robot pelayan restoran otonom berbasis **ROS 2 Jazzy** dan **Gazebo Harmonic** menggunakan platform **TurtleBot3 Waffle** (`resto_waffle`). Sistem menerima pesanan berupa daftar nomor meja melalui topic `/order`, lalu menavigasikan robot dari depan dapur menuju meja pelanggan dan kembali ke dapur secara otonom menggunakan *stack* **Nav2** (SLAM Toolbox, AMCL, NavFn, DWB, *KeepoutFilter*, *SpeedFilter*, dan *Collision Monitor*). Dua inovasi utama dikembangkan di atas fungsi dasar tersebut: **(1) penjadwalan rute optimal** untuk meminimalkan total jarak tempuh per *batch*, dan **(2) penyisipan pesanan dinamis dengan prioritas umur** agar pesanan baru digabung ke rute berjalan tanpa menelantarkan pelanggan lama. Pengujian pada peta restoran (`15 × 14 m`, 8 meja) menunjukkan mode optimal menghemat **10,4 %** jarak pada seed 42 (rata-rata **13,2 %** di 20 seed lain), dan penyisipan dinamis memangkas waktu tunggu rata-rata pelanggan hingga **53,4 %** (`842,3 s → 392,3 s`) pada kondisi restoran ramai.
+
+### 1. Pendahuluan
+
+- **Latar Belakang:** Restoran dengan tingkat kunjungan tinggi membutuhkan pengantaran makanan yang cepat, konsisten, dan aman. Proyek ini membangun simulasi lengkap robot pelayan restoran sebagai studi penerapan konsep *mobile robotics*: pemetaan (SLAM), lokalisasi (AMCL), perencanaan jalur, pengendalian gerak, penghindaran halangan, dan optimasi penjadwalan pesanan.
+- **Rumusan Masalah:**
+  1. Bagaimana robot memetakan dan menavigasi ruang restoran (lorong ≥ 70 cm) secara otonom dan aman?
+  2. Bagaimana menentukan urutan kunjungan meja agar total jarak tempuh minimum?
+  3. Bagaimana menangani pesanan baru yang masuk saat robot sedang bertugas tanpa membuat pesanan lama terus tersalip?
+- **Tujuan:** Membangun simulasi robot pelayan yang dapat dijalankan dengan satu perintah (`bringup.launch.py`), menerima pesanan melalui `/order`, bernavigasi otonom ke meja dan kembali ke dapur, serta menjadwalkan rute secara efisien.
+- **Batasan Masalah:** Lingkungan berupa simulasi Gazebo Harmonic (bukan robot fisik); 1 robot (`resto_waffle`) melayani restoran `15 × 14 m` berisi 8 meja; kapasitas nampan maksimum 6 meja per perjalanan (`max_meja = 6`).
+
+### 2. Dasar Teori
+
+| Konsep | Peran dalam Sistem |
+| :--- | :--- |
+| **SLAM** (*Simultaneous Localization and Mapping*) | Membangun peta restoran (`maps/restaurant.*`) dari data LIDAR 2D saat robot bergerak (SLAM Toolbox `online_async`). |
+| **AMCL** (*Adaptive Monte Carlo Localization*) | Memperkirakan posisi robot (`map → odom`) pada peta dengan mencocokkan *scan* LIDAR. |
+| **Global Planner (NavFn)** | Merencanakan jalur terpendek bebas tabrakan pada peta global. |
+| **Local Controller (DWB)** | Mengendalikan roda (`/cmd_vel`) mengikuti jalur global sambil menghindari halangan dinamis. |
+| **Costmap & Inflation** | Representasi biaya ruang; dinding dan meja digembungkan (`inflation_radius = 0,30 m`) agar robot menjaga jarak aman. |
+| **Costmap Filters (Keepout & Speed)** | *KeepoutFilter* melarang masuk area dapur & belakang bar; *SpeedFilter* menurunkan kecepatan di pintu dapur & sekitar meja. |
+| **Collision Monitor** | Pengaman independen dengan zona `polygon_stop` dan `polygon_slowdown` sesuai ukuran badan TurtleBot3 Waffle. |
+
+### 3. Perancangan Sistem & Arsitektur
+
+#### Denah Restoran (`15,0 m × 14,0 m`, seluruh lorong ≥ 70 cm)
+
+![Denah Restoran dan Ukuran](docs/denah_ukuran.png)
+
+#### Diagram Node & Topic (ROS 2)
+
+```mermaid
+flowchart LR
+    subgraph INPUT["Pemberi pesanan"]
+        SB["send_batches\n(node)"]
+        CLI["ros2 topic pub /order\n(manual)"]
+    end
+
+    subgraph OTAK["Otak"]
+        OM["order_manager\n(node)"]
+        ML["metrics_logger\n(node)"]
+    end
+
+    subgraph NAV2["Nav2 stack"]
+        BT["bt_navigator"]
+        PL["planner_server"]
+        CT["controller_server"]
+        CM["costmap global & lokal\n(+ keepout + speed filter)"]
+        AM["amcl\n(lokalisasi)"]
+        MS["map_server\n(peta restoran)"]
+        FS["keepout & speed\nmask + filter_info server"]
+    end
+
+    subgraph SIM["Simulasi"]
+        GZ["Gazebo Harmonic\n(restaurant.sdf)"]
+        BR["ros_gz_bridge"]
+        RV["RViz2\n(tampilan saja)"]
+    end
+
+    CLI -->|/order String| OM
+    SB -->|/order String| OM
+    OM -->|/robot_status String| ML
+    OM -->|/robot_status String| SB
+
+    OM <-->|"NavigateToPose action\n+ getPath (jalur)"| BT
+    BT --> PL
+    BT --> CT
+    PL --- CM
+    CT --- CM
+    MS -->|/map| AM
+    MS -->|/map| CM
+    FS -->|filter_info + mask| CM
+    AM -->|TF map->odom| CT
+
+    CT -->|/cmd_vel TwistStamped| BR
+    BR -->|cmd_vel| GZ
+    GZ -->|/scan /odom /clock /tf| BR
+    BR -->|/scan| CM
+    BR -->|/odom| ML
+    BR -->|/clock| OM
+
+    CM -.tampil.-> RV
+    AM -.tampil.-> RV
+```
+
+#### Diagram State Machine `order_manager`
+
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE
+    IDLE --> LOADING: ada batch di antrean
+    LOADING --> DELIVERING: makanan selesai dimuat (load_time)
+    DELIVERING --> SERVING: tiba di meja
+    SERVING --> DELIVERING: masih ada meja berikutnya
+    SERVING --> RETURNING: semua meja selesai
+    RETURNING --> IDLE: tiba di dapur
+    RETURNING --> GAGAL_PULANG: gagal pulang (setelah retry 1x)
+    GAGAL_PULANG --> IDLE: berhasil pulang di percobaan berikutnya
+```
+
+### 4. Implementasi & Pengujian Fungsional
+
+| Pengujian | Metode | Hasil |
+| :--- | :--- | :--- |
+| Unit & logika (`rute.py`, `order_manager.py`) | 16 kasus uji `pytest` (`resto_bot/test/`) | **Lulus (16/16)** |
+| Integrasi 3 node | `order_manager` + `metrics_logger` + `send_batches` | **Lulus**, tanpa *error*, `Ctrl+C` bersih |
+| Ketahanan input `/order` | `"--5"`, `"abc"`, kosong, `"3,,5"`, `"3,3"` | **Lulus** — hanya *warning*, node tetap hidup |
+| Validasi posisi kotak demo | `python3 cek_halangan.py` | **Lulus** — jarak ≥ 0,5 m dari semua meja |
+| Navigasi end-to-end di Gazebo | `bringup.launch.py mode:=optimal` + kirim pesanan | Robot melayani rute optimal lalu kembali ke dapur |
+
+Bukti log lengkap tersedia di [`docs/progress/2026-12-16/`](docs/progress/2026-12-16/) dan [`docs/progress/2026-12-17/`](docs/progress/2026-12-17/).
+
+### 5. Pembahasan
+
+Mode optimal secara konsisten mengurangi jarak tempuh karena menghilangkan gerak bolak-balik pada urutan FIFO; karena ukuran *batch* dibatasi ≤ 6 meja (`6! = 720`), *brute force* menghasilkan solusi optimal eksak dalam milidetik. Penyisipan dinamis paling efektif saat restoran ramai (menurunkan waktu tunggu rata-rata `842,3 s → 392,3 s` dan pulang ke dapur `10 → 5`), sementara saat sepi hasilnya setara tanpa sisip sehingga tidak merugikan. Keterbatasan utama: angka eksperimen 10 *batch* berasal dari evaluasi peta (*offline*), sedangkan validasi pengukuran `/odom` penuh di Gazebo (termasuk efek *SpeedFilter* dan *KeepoutFilter*) menjadi bahan pengujian lanjutan secara visual saat demo.
+
+### 6. Kesimpulan & Saran
+
+- **Kesimpulan:** Sistem RestoBot berhasil memenuhi seluruh tujuan: dijalankan dengan satu perintah, menerima pesanan lewat `/order`, menavigasi otonom ke meja dan kembali ke dapur dengan pengamanan *keepout*, *speed zone*, dan *collision monitor*, serta meningkatkan efisiensi lewat mode optimal (hemat 10,4–13,2 % jarak) dan sisip dinamis (hemat >50 % waktu tunggu saat ramai).
+- **Saran:** Validasi penuh 10 *batch* langsung di Gazebo menggunakan `/odom` nyata, dukungan multi-robot dengan koordinasi lorong, serta pemodelan kapasitas nampan yang membedakan pesanan baru dari dapur vs item siap saji.
+
+### 7. Daftar Pustaka
+
+1. Open Navigation LLC. *Nav2 Documentation*. https://docs.nav2.org
+2. S. Macenski & I. Jambrecic. *SLAM Toolbox: SLAM for the Dynamic World*. https://github.com/SteveMacenski/slam_toolbox
+3. ROBOTIS Co., Ltd. *TurtleBot3 e-Manual*. https://emanual.robotis.com/docs/en/platform/turtlebot3/
+4. Open Robotics. *Gazebo Harmonic & ros_gz Documentation*. https://gazebosim.org/docs/harmonic/
 
 ---
 
