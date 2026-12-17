@@ -331,28 +331,67 @@ menyelesaikannya). Saat sepi (pesanan tiap 240 s) hasilnya sama dengan tanpa sis
 ## Struktur Folder
 
 ```
-FP-robotic/
-├── README.md
-├── analyze_experiment.py      # bandingkan CSV FIFO vs optimal -> CSV + grafik PNG
-├── experiment_offline.py      # eksperimen dari peta (tanpa Gazebo)
-├── cek_halangan.py            # cek posisi kotak demo vs titik berhenti meja
-├── create_keepout.py          # buat maps/keepout_mask.pgm
-├── docs/
-│   ├── PROGRESS.md            # backlog, status, bukti
-│   ├── denah_ukuran.png
-│   └── progress/2026-12-16/   # log tes, hasil eksperimen, grafik
-└── resto_bot/                 # package ROS 2 (ament_python)
-    ├── config/                # nav2_params, tables, bridge, slam
-    ├── launch/                # bringup, restaurant_world, mapping
-    ├── maps/                  # restaurant, keepout_mask
-    ├── models/                # resto_waffle, obstacle_box, obstacle_zigzag
-    ├── worlds/restaurant.sdf
-    ├── rviz/
-    ├── test/                  # pytest tanpa Gazebo
-    └── resto_bot/
-        ├── order_manager.py   # antrean + state machine + mode optimal + sisip
-        ├── rute.py            # parsing pesanan, jarak peta, brute force, sisip
-        ├── send_batches.py    # kirim batch acak (seed tetap)
-        ├── metrics_logger.py  # catat jarak & waktu ke CSV
-        └── pick_points.py     # ambil koordinat meja dari RViz
+└── FP-robotic/
+    ├── docs/
+    │   ├── progress/
+    │   │   ├── 2026-12-16/
+    │   │   └── 2026-12-17/
+    │   ├── denah_ukuran.png
+    │   ├── ARSITEKTUR.md
+    │   ├── CARA_KERJA.md
+    │   ├── DEMO.md
+    │   ├── LAPORAN.md
+    │   └── PROGRESS.md
+    ├── resto_bot/
+    │   ├── config/
+    │   │   ├── mapper_params_restaurant.yml
+    │   │   ├── nav2_params.yaml
+    │   │   ├── tables.yaml
+    │   │   ├── tables_dummy.yaml
+    │   │   └── resto_waffle_bridge.yaml
+    │   ├── launch/
+    │   │   ├── bringup.launch.py
+    │   │   ├── mapping.launch.oy
+    │   │   └── restaurant_world.launch.py
+    │   ├── maps/
+    │   │   ├── restaurant.pgm
+    │   │   ├── restaurant.yaml
+    │   │   ├── tb3_world.pgm
+    │   │   ├── tb3_world.yaml
+    │   │   ├── keepout_mask.pgm
+    │   │   ├── keepout_mask.yaml
+    │   │   ├── speed_mask.pgm
+    │   │   └── speed_mask.yaml
+    │   ├── models/
+    │   │   ├── obstacle_box/
+    │   │   │   ├── model.config
+    │   │   │   └── model.sdf
+    │   │   ├── obstacle_zigzag/
+    │   │   │   ├── model.config
+    │   │   │   └── model.sdf
+    │   │   └── resto_waffle/
+    │   │       └── model.sdf
+    │   ├── resource/
+    │   │   └── resto_bot
+    │   ├── resto_bot/
+    │   │   ├── __init__.py
+    │   │   ├── metrics_logger.py
+    │   │   ├── order_manager.py
+    │   │   ├── pick_points.py
+    │   │   ├── send_batches.py
+    │   │   └── rute.py
+    │   ├── rviz/
+    │   │   └── mapping.rviz
+    │   ├── worlds/
+    │   │   └── restaurant.sdf
+    │   ├── package.xml
+    │   ├── setup.cfg
+    │   └── setup.py
+    ├── .gitignore
+    ├── README.md
+    ├── analyze_experiment.py
+    ├── cek_halangan.py
+    ├── create_keepout.py
+    ├── create_speed_mask.py
+    └── experiment_offline.py
 ```
