@@ -328,6 +328,41 @@ menyelesaikannya). Saat sepi (pesanan tiap 240 s) hasilnya sama dengan tanpa sis
 
 ---
 
+## Dokumentasi Simulasi
+
+### 1. Peta Restoran, Keepout Zone, & Navigasi Otonom (RViz2)
+Tampilan RViz2 menunjukkan peta restoran hasil SLAM, zona **keepout** pada area dapur dan belakang bar (warna ungu/pink), lokalisasi AMCL (partikel hijau), *scan* LIDAR (merah), *costmap inflation*, serta jalur global Nav2 menuju meja pelanggan (status Nav2 `active`).
+
+![RViz2 Peta Restoran, Keepout, dan Jalur Nav2](docs/screenshot/rviz_peta_keepout_nav2.jpg)
+
+### 2. Pengiriman Pesanan `/order` & Perencanaan Rute Real-Time
+Pengiriman pesanan *batch* (`4,1,6,3`) melalui topic `/order` dari terminal WSL yang langsung diproses `order_manager` dan divisualisasikan sebagai jalur navigasi di RViz2.
+
+![Kirim Pesanan /order dan Perencanaan Rute di RViz2](docs/screenshot/order_dan_rviz_plan.jpg)
+
+Tampilan Gazebo pada sesi yang sama: robot pelayan `resto_waffle` (ber-rak nampan) berhasil menavigasi otonom dari depan dapur dan berhenti tepat di samping meja pelanggan untuk menyajikan pesanan.
+
+![Robot RestoBot Melayani Meja di Gazebo Harmonic](docs/screenshot/gazebo_serving_table.jpg)
+
+### 3. Demo Halangan Zigzag di Lorong Utama (Gazebo Harmonic)
+Tujuh kotak halangan oranye (`obstacle_zigzag`) yang di-spawn secara *on-the-fly* di lorong utama restoran untuk menguji *obstacle avoidance* dan *replanning* Nav2.
+
+![Gazebo Harmonic dengan 7 Kotak Halangan Zigzag](docs/screenshot/gazebo_obstacle_zigzag.jpg)
+
+### 4. Grafik Node & Topic (`rqt_graph`)
+
+#### a. Alur Inti Sistem (`ros_gz_bridge`, `order_manager`, `metrics_logger`)
+Tampilan ringkas (filter `Debug` aktif, tanpa stack Nav2) yang memperlihatkan koneksi inti: `/cmd_vel` ↔ `/ros_gz_bridge` → `/odom`, `/imu`, `/scan`, `/joint_states` → `/robot_state_publisher` → `/tf`, serta alur pesanan `/order` → `/order_manager` → `/robot_status` → `/metrics_logger` (terhubung ke `/odom`).
+
+![rqt_graph Alur Inti RestoBot](docs/screenshot/rqt_graph_core.jpg)
+
+#### b. Grafik Sistem Penuh saat `bringup.launch.py` (Nav2 + Keepout + Speed Filter + RViz2)
+Tampilan lengkap saat seluruh stack `bringup.launch.py` aktif, memperlihatkan *action* Nav2 (`/navigate_to_pose`, `/navigate_through_poses`, `/follow_waypoints`), `/initialpose`, `/rviz2`, server filter (`/keepout_mask_server`, `/speed_mask_server`, `*_costmap_filter_info_server`, `/lifecycle_manager_keepout`), beserta topic sistem (`/clock`, `/bond`, `/rosout`).
+
+![rqt_graph Sistem Penuh Bringup Nav2](docs/screenshot/rqt_graph_full_nav2.jpg)
+
+---
+
 ## Struktur Folder
 
 ```
@@ -336,6 +371,13 @@ menyelesaikannya). Saat sepi (pesanan tiap 240 s) hasilnya sama dengan tanpa sis
     │   ├── progress/
     │   │   ├── 2026-12-16/
     │   │   └── 2026-12-17/
+    │   ├── screenshot/
+    │   │   ├── gazebo_obstacle_zigzag.jpg
+    │   │   ├── gazebo_serving_table.jpg
+    │   │   ├── order_dan_rviz_plan.jpg
+    │   │   ├── rqt_graph_core.jpg
+    │   │   ├── rqt_graph_full_nav2.jpg
+    │   │   └── rviz_peta_keepout_nav2.jpg
     │   ├── denah_ukuran.png
     │   ├── ARSITEKTUR.md
     │   ├── CARA_KERJA.md
