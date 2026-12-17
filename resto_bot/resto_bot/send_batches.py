@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-# send_batches: kirim N batch pesanan ke /order dengan seed tetap.
-# seed sama -> batch sama persis tiap run (buat bandingin FIFO vs optimal).
-# contoh: ros2 run resto_bot send_batches --ros-args -p seed:=7 -p n_batches:=5
+# send_batches
 
 import json
 import sys
@@ -12,7 +10,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_msgs.msg import String
 
-# make_batches ada di rute.py biar bisa dipakai eksperimen offline juga
+# make_batches dari rute.py
 from resto_bot.rute import make_batches
 
 
@@ -32,10 +30,9 @@ class BatchSender(Node):
 
         self.pub = self.create_publisher(String, '/order', 10)
         self.create_subscription(String, '/robot_status', self._on_status, 10)
-        self.state = None       # state terakhir dari /robot_status
-        self.queue_len = None   # panjang antrean terakhir
+        self.state = None       # state terakhir
+        self.queue_len = None   # panjang antrean
 
-    # ------------------------------------------------------------------
     def _p(self, name):
         return self.get_parameter(name).value
 
@@ -47,14 +44,14 @@ class BatchSender(Node):
         self.state = data.get('state')
         self.queue_len = len(data.get('queue') or [])
 
-    # robot sibuk = state selain IDLE, atau masih ada antrean
+    # robot sibuk
     def _busy(self):
         return self.state is not None and (self.state != 'IDLE' or self.queue_len > 0)
 
     def _idle(self):
         return self.state == 'IDLE' and self.queue_len == 0
 
-    # spin sampai cond() benar atau waktu habis. True kalau cond terpenuhi
+    # spin sampai cond
     def _spin_until(self, cond, timeout):
         end = time.monotonic() + timeout
         while rclpy.ok():
@@ -68,7 +65,6 @@ class BatchSender(Node):
     def _sleep(self, seconds):
         self._spin_until(lambda: False, seconds)
 
-    # ------------------------------------------------------------------
     def run(self):
         tables = [int(t) for t in str(self._p('tables')).split(',') if t.strip()]
         batches = make_batches(self._p('seed'), self._p('n_batches'),
@@ -84,7 +80,7 @@ class BatchSender(Node):
             self.get_logger().info('dry_run=true -> tidak ada yang dikirim')
             return 0
 
-        # 1. Tunggu order_manager siap: ada subscriber di /order DAN status sudah terbit.
+        # 1. tunggu order_manager siap
         ready = self._spin_until(
             lambda: self.pub.get_subscription_count() > 0 and self.state is not None,
             self._p('startup_wait'))
@@ -96,12 +92,12 @@ class BatchSender(Node):
 
         wait_idle = self._p('wait_idle')
 
-        # 2. Pastikan robot benar-benar idle sebelum mulai (supaya hasil bersih).
+        # 2. pastikan idle dulu
         if wait_idle and not self._spin_until(self._idle, self._p('batch_timeout')):
             self.get_logger().error('robot tidak kunjung IDLE sebelum batch pertama')
             return 1
 
-        # 3. Kirim batch satu per satu.
+        # 3. kirim batch
         for i, batch in enumerate(batches, 1):
             msg = String()
             msg.data = ','.join(str(t) for t in batch)
@@ -109,7 +105,7 @@ class BatchSender(Node):
             self.get_logger().info(f'[{i}/{total}] terkirim: "{msg.data}"')
 
             if wait_idle:
-                # tunggu robot kelihatan sibuk dulu, baru tunggu IDLE lagi (status 1 Hz suka basi)
+                # tunggu sibuk dulu, baru IDLE lagi
                 if not self._spin_until(self._busy, 15.0):
                     self.get_logger().error(
                         f'batch {i}: robot tidak merespons dalam 15 detik '

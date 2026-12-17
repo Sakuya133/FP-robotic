@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-# metrics_logger: catat jarak & waktu per meja dan per batch ke CSV.
-# baca /robot_status, /odom, /order. pakai use_sim_time:=true biar ikut jam Gazebo.
-# dua file: <run_name>.csv (per kunjungan meja) & <run_name>_batches.csv (ringkasan batch).
+# metrics_logger
 
 import csv
 import json
@@ -22,22 +20,22 @@ VISIT_HEADER = ['batch', 'mode', 'table', 't_order', 't_arrive', 'distance']
 BATCH_HEADER = ['batch', 'mode', 'route', 'n_tables', 'n_served', 'n_skipped',
                 't_order', 't_start', 't_done', 'duration', 'total_distance']
 
-MAX_ODOM_JUMP = 0.5  # m; lompatan sebesar ini dalam satu pesan dianggap reset odom, diabaikan
+MAX_ODOM_JUMP = 0.5  # anti lompatan odom
 
 
-# logika murni tanpa ROS supaya gampang dites. waktu t dikasih dari pemanggil
+# logika tanpa ROS
 class MetricsCore:
 
     def __init__(self, visit_writer, batch_writer, log=print):
         self.visit_writer = visit_writer
         self.batch_writer = batch_writer
         self.log = log
-        self.pending_orders = []      # [(t, [int, ...])] dari /order, belum dicocokkan
+        self.pending_orders = []      # order belum cocok
         self.prev_state = None
-        self.active = False           # sedang ada batch berjalan?
+        self.active = False           # batch jalan?
         self.batch_id = 0
         self.last_xy = None
-        # status batch aktif
+        # status batch
         self.mode = ''
         self.route = []
         self.t_order = 0.0
@@ -50,9 +48,9 @@ class MetricsCore:
         self.skipped = 0
         self.served_tables = set()
 
-    # ---- input ----------------------------------------------------------
+    # input
     def on_order(self, raw, t):
-        # parsing sama dengan order_manager: token salah dilewati, tidak crash
+        # parse pesanan
         tokens, _ = baca_pesanan(raw)
         if tokens:
             self.pending_orders.append((t, tokens))
@@ -76,7 +74,7 @@ class MetricsCore:
 
         if self.active:
             if state == 'DELIVERING':
-                # jangan buka visit baru untuk meja yang sudah dilayani (biar tidak salah "dilewati")
+                # jangan buka visit dobel
                 if ((prev != 'DELIVERING' or table != self.visit_table)
                         and table not in self.served_tables):
                     self._close_visit_skipped()
@@ -84,7 +82,7 @@ class MetricsCore:
                     self.visit_open = True
                     self.seg_dist = 0.0
             elif state == 'SERVING' and self.visit_open:
-                # waktu pesan meja ini = waktu tiba - umur pesanan (penting buat meja sisipan)
+                # waktu pesan meja
                 t_order_meja = None
                 umur_meja = d.get('umur_meja') or {}
                 if str(self.visit_table) in umur_meja:
@@ -101,8 +99,8 @@ class MetricsCore:
 
         self.prev_state = state
 
-    # ---- internal -------------------------------------------------------
-    # cari waktu /order yang cocok dengan batch (ambil yang terbaru sebelum batch mulai)
+    # internal
+    # cocokkan waktu order
     def _match_order_time(self, batch, t_start):
         wanted = set(batch)
         found = None
@@ -130,7 +128,7 @@ class MetricsCore:
         self.visit_open = False
         self.served = 0
         self.skipped = 0
-        self.served_tables = set()   # meja yang sudah dilayani di batch ini
+        self.served_tables = set()   # meja terlayani
         self.log(f'batch {self.batch_id} mulai | mode={self.mode} | route={self.route}')
 
     def _write_visit(self, table, t_arrive, dist, t_order=None):
@@ -170,7 +168,7 @@ class MetricsLogger(Node):
         run_name = self.get_parameter('run_name').value
         os.makedirs(out_dir, exist_ok=True)
 
-        # run_name sudah dipakai -> tambahkan jam supaya CSV lama tidak tertimpa
+        # jangan timpa CSV lama
         if os.path.exists(os.path.join(out_dir, f'{run_name}.csv')):
             run_name_baru = run_name + time.strftime('_%Y%m%d_%H%M%S')
             self.get_logger().warn(
@@ -193,12 +191,12 @@ class MetricsLogger(Node):
 
         self.create_subscription(String, '/robot_status', self._on_status, 10)
         self.create_subscription(String, '/order', self._on_order, 10)
-        # /odom: best-effort supaya cocok dengan publisher reliable maupun best-effort.
+        # /odom best-effort
         self.create_subscription(Odometry, '/odom', self._on_odom, qos_profile_sensor_data)
 
         self.get_logger().info(f'metrics_logger siap | {self.visit_path} | {self.batch_path}')
 
-    # detik sejak pesan pertama (ikut jam node: sim time kalau diaktifkan)
+    # detik sejak mulai
     def _now(self):
         sec = self.get_clock().now().nanoseconds / 1e9
         if self._t0 is None:
@@ -225,11 +223,11 @@ class MetricsLogger(Node):
                   '(baris meja yang sudah tercapai tetap tersimpan)', flush=True)
         self._vf.close()
         self._bf.close()
-        # pakai print: setelah Ctrl+C, logger ROS sudah tidak bisa mengirim ke /rosout
+        # pakai print
         print(f'tersimpan: {self.visit_path} dan {self.batch_path}', flush=True)
 
 
-# tulis satu baris lalu flush, biar data aman walau logger dimatiin paksa
+# tulis + flush
 class _FlushWriter:
 
     def __init__(self, writer, fh):
@@ -246,7 +244,7 @@ def main(args=None):
     try:
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):
-        # Ctrl+C -> keluar bersih, CSV tetap ditutup di finally
+        # Ctrl+C
         pass
     finally:
         node.close()

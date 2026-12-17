@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-# fungsi bantu pesanan & rute. tanpa ROS, dipakai order_manager, metrics_logger,
-# send_batches, experiment_offline.
+# fungsi bantu pesanan & rute
 
 import heapq
 import itertools
@@ -11,12 +10,12 @@ import random
 import yaml
 
 
-# baca pesanan "3,5,1" -> list meja. token aneh/kosong dilewati, dobel dilayani sekali
+# baca pesanan
 def baca_pesanan(teks):
     daftar_meja = []
     daftar_peringatan = []
 
-    # bukan teks -> kosong
+    # bukan teks
     if not isinstance(teks, str):
         daftar_peringatan.append(f'pesanan bukan teks: {teks!r}')
         return daftar_meja, daftar_peringatan
@@ -24,11 +23,11 @@ def baca_pesanan(teks):
     for token in teks.split(','):
         token = token.strip()
 
-        # token kosong, mis. "3,,5"
+        # token kosong
         if token == '':
             continue
 
-        # bukan angka ("--5", "abc")
+        # bukan angka
         try:
             nomor_meja = int(token)
         except ValueError:
@@ -40,7 +39,7 @@ def baca_pesanan(teks):
             daftar_peringatan.append(f'nomor meja harus positif: "{token}" (diabaikan)')
             continue
 
-        # dobel -> sekali saja
+        # dobel
         if nomor_meja in daftar_meja:
             daftar_peringatan.append(f'meja {nomor_meja} dobel di satu pesanan, dilayani sekali')
             continue
@@ -50,7 +49,7 @@ def baca_pesanan(teks):
     return daftar_meja, daftar_peringatan
 
 
-# buat batch acak, sama untuk seed yang sama
+# buat batch
 def make_batches(seed, n_batches, min_size, max_size, tables):
     rng = random.Random(seed)
     tables = list(tables)
@@ -63,7 +62,7 @@ def make_batches(seed, n_batches, min_size, max_size, tables):
     return batches
 
 
-# baca tables.yaml -> (kitchen, {nomor: {x,y,yaw}})
+# baca tables.yaml
 def baca_tables(path):
     with open(path, 'r') as f:
         data = yaml.safe_load(f) or {}
@@ -74,20 +73,20 @@ def baca_tables(path):
     return kitchen, tables
 
 
-# jarak garis lurus (cadangan)
+# jarak lurus
 def jarak_lurus(titik_a, titik_b):
     return math.hypot(titik_a[0] - titik_b[0], titik_a[1] - titik_b[1])
 
 
-# baca peta .yaml + gambar .pgm
+# baca peta
 def _baca_gambar_peta(path_yaml):
-    # import di sini supaya tetap jalan walau Pillow belum ada
+    # import lokal
     from PIL import Image
 
     with open(path_yaml, 'r') as f:
         info = yaml.safe_load(f)
 
-    # path gambar relatif ke folder yaml
+    # path gambar
     path_gambar = info['image']
     if not os.path.isabs(path_gambar):
         path_gambar = os.path.join(os.path.dirname(path_yaml), path_gambar)
@@ -98,7 +97,7 @@ def _baca_gambar_peta(path_yaml):
     return info, lebar, tinggi, piksel
 
 
-# hitung jarak jalan di peta pakai Dijkstra (sel 5 cm, dinding diperbesar radius robot)
+# jarak jalan di peta (Dijkstra)
 class PetaJarak:
 
     def __init__(self, map_yaml, keepout_yaml='', radius_robot=0.20, kotak_tambahan=None):
@@ -109,14 +108,14 @@ class PetaJarak:
         self.origin_x = float(info['origin'][0])
         self.origin_y = float(info['origin'][1])
 
-        # hitam=dinding, abu=belum terpetakan, putih=bebas. dua-duanya tak boleh dilewati
+        # klasifikasi piksel
         terblok = []
         belum_terpetakan = []
         for nilai in piksel:
             terblok.append(nilai < 100)
             belum_terpetakan.append(100 <= nilai < 250)
 
-        # area keepout ikut jadi halangan
+        # keepout jadi halangan
         if keepout_yaml:
             _, lebar_k, tinggi_k, piksel_k = _baca_gambar_peta(keepout_yaml)
             if lebar_k == lebar and tinggi_k == tinggi:
@@ -124,7 +123,7 @@ class PetaJarak:
                     if piksel_k[i] < 128:
                         terblok[i] = True
 
-        # kotak halangan tambahan (buat cek posisi kotak demo)
+        # kotak halangan
         if kotak_tambahan:
             for (x_min, y_min, x_max, y_max) in kotak_tambahan:
                 kolom_1, baris_1 = self.ke_sel(x_min, y_min)
@@ -134,7 +133,7 @@ class PetaJarak:
                         if 0 <= kolom < lebar and 0 <= baris < tinggi:
                             terblok[baris * lebar + kolom] = True
 
-        # perbesar halangan sebesar radius robot
+        # perbesar halangan
         radius_sel = int(round(radius_robot / self.resolusi))
         geser_lingkaran = []
         for dx in range(-radius_sel, radius_sel + 1):
@@ -156,23 +155,23 @@ class PetaJarak:
                 if 0 <= k < lebar and 0 <= b < tinggi:
                     self.boleh_lewat[b * lebar + k] = False
 
-        # cache hasil Dijkstra per sel awal
+        # cache Dijkstra
         self._cache = {}
 
-    # koordinat meter -> (kolom, baris)
+    # meter ke sel
     def ke_sel(self, x, y):
         kolom = int((x - self.origin_x) / self.resolusi)
         baris = self.tinggi - 1 - int((y - self.origin_y) / self.resolusi)
         return kolom, baris
 
-    # cek titik boleh ditempati
+    # cek titik bebas
     def titik_bebas(self, x, y):
         kolom, baris = self.ke_sel(x, y)
         if kolom < 0 or kolom >= self.lebar or baris < 0 or baris >= self.tinggi:
             return False
         return self.boleh_lewat[baris * self.lebar + kolom]
 
-    # Dijkstra dari satu sel ke seluruh peta
+    # Dijkstra
     def _dijkstra(self, sel_awal):
         lebar = self.lebar
         tinggi = self.tinggi
@@ -181,7 +180,7 @@ class PetaJarak:
         jarak[sel_awal] = 0.0
         antrean = [(0.0, sel_awal)]
 
-        # 8 arah: lurus=1, diagonal=1.41
+        # 8 arah
         tetangga = [(1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0),
                     (1, 1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142), (-1, -1, 1.4142)]
 
@@ -205,7 +204,7 @@ class PetaJarak:
                     heapq.heappush(antrean, (jarak_baru, sel_baru))
         return jarak
 
-    # panjang jalan a->b (None kalau buntu)
+    # jarak a->b
     def jarak(self, titik_a, titik_b):
         kolom_a, baris_a = self.ke_sel(titik_a[0], titik_a[1])
         kolom_b, baris_b = self.ke_sel(titik_b[0], titik_b[1])
@@ -226,7 +225,7 @@ class PetaJarak:
         return hasil
 
 
-# biaya satu urutan = jarak_total + lambda_umur * total umur pesanan saat tiba
+# biaya satu urutan
 def hitung_biaya(posisi_awal, urutan_meja, jarak_fn, umur_meja=None, lambda_umur=0.0,
                  kecepatan=0.12, serve_time=0.0):
     jarak_total = 0.0
@@ -235,28 +234,28 @@ def hitung_biaya(posisi_awal, urutan_meja, jarak_fn, umur_meja=None, lambda_umur
     posisi = posisi_awal
 
     for meja in urutan_meja:
-        # jalan ke meja berikutnya
+        # jalan ke meja
         jarak_langkah = jarak_fn(posisi, meja)
         jarak_total += jarak_langkah
         waktu_berjalan += jarak_langkah / kecepatan
 
-        # umur pesanan meja ini saat tiba
+        # umur pesanan
         if umur_meja is not None:
             umur_saat_dikunjungi = umur_meja[meja] + waktu_berjalan
             total_umur += umur_saat_dikunjungi
 
-        # waktu menyajikan
+        # waktu saji
         waktu_berjalan += serve_time
         posisi = meja
 
-    # pulang ke dapur
+    # pulang
     jarak_total += jarak_fn(posisi, 'dapur')
 
     biaya = jarak_total + lambda_umur * total_umur
     return biaya, jarak_total
 
 
-# True kalau semua meja_tua ada di depan urutan
+# cek meja tua di depan
 def _meja_tua_di_depan(urutan, meja_tua):
     for meja in urutan[:len(meja_tua)]:
         if meja not in meja_tua:
@@ -264,10 +263,10 @@ def _meja_tua_di_depan(urutan, meja_tua):
     return True
 
 
-# pilih urutan terbaik: coba semua permutasi (<=6 meja = 720), ambil biaya terkecil
+# pilih urutan terbaik
 def pilih_urutan_terbaik(daftar_meja, jarak_fn, posisi_awal='dapur', umur_meja=None,
                          lambda_umur=0.0, kecepatan=0.12, serve_time=0.0, batas_umur=None):
-    # meja yang sudah terlalu lama menunggu -> wajib didahulukan
+    # meja tua
     meja_tua = []
     if umur_meja is not None and batas_umur is not None:
         for meja in daftar_meja:
@@ -278,7 +277,7 @@ def pilih_urutan_terbaik(daftar_meja, jarak_fn, posisi_awal='dapur', umur_meja=N
     biaya_terbaik = None
     jarak_terbaik = None
 
-    # permutasi pertama = urutan asli (FIFO), jadi kalau seri FIFO yang dipakai
+    # coba semua permutasi
     for urutan in itertools.permutations(daftar_meja):
         if not _meja_tua_di_depan(urutan, meja_tua):
             continue
@@ -289,26 +288,26 @@ def pilih_urutan_terbaik(daftar_meja, jarak_fn, posisi_awal='dapur', umur_meja=N
             jarak_terbaik = jarak_total
             urutan_terbaik = list(urutan)
 
-    # daftar kosong -> cuma pulang
+    # daftar kosong
     if jarak_terbaik is None:
         jarak_terbaik = jarak_fn(posisi_awal, 'dapur')
     return urutan_terbaik, jarak_terbaik
 
 
-# ambil pesanan baru dari antrean selama muat di nampan (<= max_meja)
+# ambil pesanan buat disisip
 def ambil_pesanan_untuk_disisipkan(sisa_rute, antrean, waktu_meja, max_meja,
                                    jumlah_sudah_dilayani=0):
     meja_baru = []
     while antrean:
         pesanan = antrean[0]
 
-        # berapa meja yang benar-benar baru
+        # hitung meja baru
         jumlah_tambahan = 0
         for meja in pesanan['meja']:
             if meja not in sisa_rute and meja not in meja_baru:
                 jumlah_tambahan += 1
 
-        # tidak muat -> berhenti, sisanya tetap di antrean
+        # tidak muat
         total_meja = jumlah_sudah_dilayani + len(sisa_rute) + len(meja_baru) + jumlah_tambahan
         if total_meja > max_meja:
             break
@@ -316,7 +315,7 @@ def ambil_pesanan_untuk_disisipkan(sisa_rute, antrean, waktu_meja, max_meja,
         antrean.popleft()
         for meja in pesanan['meja']:
             if meja in sisa_rute or meja in meja_baru:
-                # sudah ada di rute: pakai waktu pesan paling lama
+                # sudah ada di rute
                 if pesanan['waktu'] < waktu_meja.get(meja, pesanan['waktu']):
                     waktu_meja[meja] = pesanan['waktu']
             else:
@@ -325,7 +324,7 @@ def ambil_pesanan_untuk_disisipkan(sisa_rute, antrean, waktu_meja, max_meja,
     return meja_baru
 
 
-# gabung meja baru ke sisa rute (fifo: di belakang; optimal: urut ulang)
+# gabung rute
 def susun_ulang_rute(sisa_rute, meja_baru, posisi_sekarang, mode, jarak_fn, umur_meja,
                      lambda_umur, kecepatan, serve_time, batas_umur):
     gabungan = list(sisa_rute) + list(meja_baru)
